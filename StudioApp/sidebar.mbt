@@ -17,21 +17,7 @@ fn sb_num(x : Double) -> String {
 ///|
 /// JS-like `Number.toFixed(digits)`.
 fn sb_fixed(x : Double, digits : Int32) -> String {
-  let mut scale = 1
-  for _ in 0..<digits {
-    scale = scale * 10
-  }
-  let v = (x.abs() * scale.to_double()).round().to_int()
-  let whole = v / scale
-  let sign = if x < 0.0 && v != 0 { "-" } else { "" }
-  if digits == 0 {
-    return "\{sign}\{whole}"
-  }
-  let mut f = (v % scale).to_string()
-  while f.length() < digits {
-    f = "0" + f
-  }
-  "\{sign}\{whole}.\{f}"
+  js_to_fixed(x, digits)
 }
 
 ///|

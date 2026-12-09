@@ -365,7 +365,7 @@ pub fn studio_app_with(
         showcase_composer: "",
         showcase_sent_messages: [],
         showcase_dash_nav: "dashboard",
-        showcase_invite_email: "mara@opraying.dev",
+        showcase_invite_email: "design@opraying.dev",
         toast_title: "Clipboard",
         toast_text: "",
         export_jump: 0,

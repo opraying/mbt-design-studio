@@ -36,10 +36,7 @@ fn sc_eyebrow(text : String) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
 
 ///|
 fn sc_fixed2(x : Double) -> String {
-  let v = (x * 100.0).round().to_int()
-  let frac = v % 100
-  let frac_s = if frac < 10 { "0\{frac}" } else { "\{frac}" }
-  "\{v / 100}.\{frac_s}"
+  js_to_fixed(x, 2)
 }
 
 ///|
@@ -69,7 +66,7 @@ fn sc_user_bubble(
   accent_bg : String,
 ) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
   @UiNative.box(
-    class="self-end max-w-[85%] px-4 py-2.5 rounded-(--radius-card) \{accent_bg} shadow-xs",
+    class="self-end max-w-[80%] px-4 py-2.5 rounded-(--radius-card) \{accent_bg} shadow-xs",
     [
       @UiNative.paragraph(
         text,
@@ -683,11 +680,14 @@ fn render_agent_workbench(
 fn sc_dash_heading(
   text : String,
   extra : String,
+  line_height : Double,
 ) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
+  // Web: `text-[10.5px]` sets only the size; the line height is inherited
+  // from the `text-xs` nav column, so headings are exactly as tall as items.
   @UiNative.box(class="px-2.5 py-1.5 \{extra}", [
     @UiNative.label(
       text,
-      class="text-[10.5px] leading-[14px] font-semibold uppercase tracking-wider text-muted-foreground",
+      class="text-[10.5px] leading-[\{line_height}px] font-semibold uppercase tracking-wider text-muted-foreground",
     ),
   ])
 }
@@ -728,6 +728,11 @@ fn sc_kpi_card(
   chip_text_class : String,
   rest : String,
 ) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
+  let chip_bleed = if chip_class.contains("border") {
+    "h-[19px] -my-[3px]"
+  } else {
+    "h-[17px] -my-0.5"
+  }
   @UiNative.box(
     class="p-4 rounded-(--radius-card) bg-card [backdrop-filter:var(--surface-backdrop)] border border-border shadow-(--shadow-card) flex flex-col gap-1.5 min-w-0",
     [
@@ -736,13 +741,18 @@ fn sc_kpi_card(
         value,
         class="text-2xl font-bold tracking-tight font-mono text-foreground truncate",
       ),
+      // Web: an inline chip inside an 11px line box; its py-0.5 (+ border)
+      // paints outside the line and does not grow the card.
       @UiNative.box(class="flex flex-row items-center gap-x-1", [
-        @UiNative.box(class="px-1.5 py-0.5 rounded \{chip_class}", [
-          @UiNative.label(
-            chip,
-            class="text-[11px] font-semibold \{chip_text_class}",
-          ),
-        ]),
+        @UiNative.box(
+          class="shrink-0 flex flex-col justify-center px-1.5 \{chip_bleed} rounded \{chip_class}",
+          [
+            @UiNative.label(
+              chip,
+              class="text-[11px] font-semibold \{chip_text_class}",
+            ),
+          ],
+        ),
         @UiNative.label(rest, class="text-[11px] text-foreground"),
       ]),
     ],
@@ -789,8 +799,12 @@ fn sc_activity_row(
 ///|
 fn render_cloud_dashboard(
   m : StudioModel,
-  _ds : @TailwindTokens.DesignSystemSpec,
+  ds : @TailwindTokens.DesignSystemSpec,
 ) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
+  let xs_leading = match ds.tokens.text_scale.get("xs") {
+    Some(e) => e.line_height
+    None => 16.0
+  }
   let card_cls = "p-4 rounded-(--radius-card) bg-card [backdrop-filter:var(--surface-backdrop)] border border-border shadow-(--shadow-card) flex flex-col min-w-0"
   let bars = [
     ("bg-chart-1", "h-[68%]"),
@@ -819,13 +833,13 @@ fn render_cloud_dashboard(
       class="w-[210px] shrink-0 bg-sidebar border-r border-sidebar-border p-3.5 flex flex-col justify-between gap-4",
       [
         @UiNative.box(class="flex flex-col gap-1", [
-          sc_dash_heading("Platform", ""),
+          sc_dash_heading("Platform", "", xs_leading),
           sc_dash_nav_item(m, "dashboard", "Dashboard"),
           sc_dash_nav_item(m, "payments", "Payments & Ledger"),
           sc_dash_nav_item(m, "customers", "Customers"),
           sc_dash_nav_item(m, "deployments", "Deployments"),
           sc_dash_nav_item(m, "observability", "Observability"),
-          sc_dash_heading("Workspace", "mt-3"),
+          sc_dash_heading("Workspace", "mt-3", xs_leading),
           sc_dash_nav_item(m, "design-tokens", "Design Tokens"),
           sc_dash_nav_item(m, "api-keys", "API Keys"),
           sc_dash_nav_item(m, "team-billing", "Team & Billing"),

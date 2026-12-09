@@ -60,29 +60,9 @@ fn gal_num(x : Double) -> String {
 }
 
 ///|
-/// JS `toFixed(digits)` equivalent for non-negative values.
+/// JS `toFixed(digits)` equivalent.
 fn gal_fixed(x : Double, digits : Int32) -> String {
-  let mut p = 1
-  for i = 0; i < digits; i = i + 1 {
-    p = p * 10
-  }
-  let n = (x.abs() * p.to_double()).round().to_int()
-  let whole = n / p
-  let frac = n % p
-  let out = StringBuilder()
-  if x < 0.0 && n > 0 {
-    out.write_char('-')
-  }
-  out.write_string(whole.to_string())
-  if digits > 0 {
-    out.write_char('.')
-    let fs = frac.to_string()
-    for i = fs.length(); i < digits; i = i + 1 {
-      out.write_char('0')
-    }
-    out.write_string(fs)
-  }
-  out.to_string()
+  js_to_fixed(x, digits)
 }
 
 ///|

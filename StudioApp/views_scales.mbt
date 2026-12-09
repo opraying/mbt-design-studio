@@ -12,23 +12,7 @@
 ///|
 /// JS `Number.toFixed(digits)` equivalent.
 fn sc_fixed(v : Double, digits : Int32) -> String {
-  let mut scale = 1.0
-  for _ in 0..<digits {
-    scale = scale * 10.0
-  }
-  let n = (v.abs() * scale).round().to_int()
-  let sc = scale.to_int()
-  let whole = n / sc
-  let mut frac = (n % sc).to_string()
-  while frac.length() < digits {
-    frac = "0" + frac
-  }
-  let sign = if v < 0.0 && n != 0 { "-" } else { "" }
-  if digits > 0 {
-    "\{sign}\{whole}.\{frac}"
-  } else {
-    "\{sign}\{whole}"
-  }
+  js_to_fixed(v, digits)
 }
 
 ///|
