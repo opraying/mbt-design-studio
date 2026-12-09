@@ -1,4 +1,5 @@
 import {
+  "moonbitlang/core/json",
   "opraying/colors/Colors",
   "opraying/colors/ColorsDesign",
   "opraying/tailwind/TailwindTokens",

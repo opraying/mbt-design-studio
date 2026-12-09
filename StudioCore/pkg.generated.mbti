@@ -8,6 +8,8 @@ import {
 }
 
 // Values
+pub fn apply_cvd_color(@Colors.Color, String, Double) -> @Colors.Color
+
 pub fn builtin_presets() -> Array[StudioPreset]
 
 pub fn compute_snapshot(StudioConfig) -> StudioSnapshot
@@ -17,6 +19,8 @@ pub fn config_from_holt_family(@TailwindTokens.SemanticFamily, dark? : Bool) -> 
 pub fn config_from_recipe(@TailwindTokens.StyleRecipe) -> StudioConfig
 
 pub fn contrast_text_hex(@Colors.Color) -> String
+
+pub fn cvd_previews(String) -> Array[(String, String, String)]
 
 pub fn default_config() -> StudioConfig
 
@@ -85,7 +89,11 @@ pub(all) struct StudioConfig {
   springs : Map[String, (Double, Double, Double)]
   type_scale : Double
   type_leading : Double
+  pinned_slots : Map[String, String]
+  cvd_mode : String
+  cvd_severity : Double
 }
+pub fn StudioConfig::import_from_json(Self, String) -> Self?
 pub fn StudioConfig::scheme(Self, Bool, Bool) -> @ColorsDesign.SurfaceScheme
 pub fn StudioConfig::seed(Self, Bool, Bool) -> @ColorsDesign.ThemeSeed
 pub fn StudioConfig::to_design_spec(Self) -> @TailwindTokens.DesignSystemSpec
@@ -116,12 +124,15 @@ pub(all) struct StudioSnapshot {
   hsl_l_spread : Double
   semantic_slots : Array[(String, String, String)]
   fills : Array[FillSolverInfo]
+  accent_matrix : Array[Array[(Double, Double)]]
+  token_entries : Array[(String, String, String, Double)]
   token_count : Int32
   audits : Array[AuditRow]
   audit_passed : Int32
   audit_total : Int32
 }
 pub fn StudioSnapshot::to_css_variables(Self) -> String
+pub fn StudioSnapshot::to_holt_json_str(Self) -> String
 pub fn StudioSnapshot::to_json_str(Self) -> String
 
 pub(all) struct SwatchInfo {
@@ -129,6 +140,9 @@ pub(all) struct SwatchInfo {
   hex : String
   on_hex : String
   oklch_l : Double
+  oklch_c : Double
+  oklch_h : Double
+  lab_l : Double
   wcag : Double
   apca : Double
   level : String

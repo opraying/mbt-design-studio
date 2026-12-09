@@ -28,6 +28,9 @@ pub(all) struct StudioConfig {
   springs : Map[String, (Double, Double, Double)]
   type_scale : Double
   type_leading : Double
+  pinned_slots : Map[String, String]
+  cvd_mode : String
+  cvd_severity : Double
 }
 
 ///|
@@ -48,6 +51,9 @@ pub(all) struct SwatchInfo {
   hex : String
   on_hex : String
   oklch_l : Double
+  oklch_c : Double
+  oklch_h : Double
+  lab_l : Double
   wcag : Double
   apca : Double
   level : String
@@ -105,6 +111,8 @@ pub(all) struct StudioSnapshot {
   hsl_l_spread : Double
   semantic_slots : Array[(String, String, String)]
   fills : Array[FillSolverInfo]
+  accent_matrix : Array[Array[(Double, Double)]]
+  token_entries : Array[(String, String, String, Double)]
   token_count : Int32
   audits : Array[AuditRow]
   audit_passed : Int32
@@ -182,6 +190,56 @@ pub fn contrast_text_hex(bg : @Colors.Color) -> String {
 }
 
 ///|
+fn round3(x : Double) -> Double {
+  (x * 1000.0).round() / 1000.0
+}
+
+///|
+fn parse_cvd_mode(mode : String) -> @ColorsDesign.ColorVisionDeficiency? {
+  match mode.trim().to_lower() {
+    "protanopia" => Some(@ColorsDesign.ColorVisionDeficiency::Protanopia)
+    "deuteranopia" => Some(@ColorsDesign.ColorVisionDeficiency::Deuteranopia)
+    "tritanopia" => Some(@ColorsDesign.ColorVisionDeficiency::Tritanopia)
+    "achromatopsia" => Some(@ColorsDesign.ColorVisionDeficiency::Achromatopsia)
+    _ => None
+  }
+}
+
+///|
+pub fn apply_cvd_color(
+  c : @Colors.Color,
+  mode : String,
+  severity : Double,
+) -> @Colors.Color {
+  if severity <= 0.0 || c.a() == 0 {
+    return c
+  }
+  match parse_cvd_mode(mode) {
+    Some(cvd) => {
+      let sim = @ColorsDesign.simulate_cvd(
+        c.to_rgba(),
+        cvd,
+        severity=severity.max(0.0).min(1.0),
+      )
+      @Colors.Color::from_rgba(sim).set_alpha(c.a())
+    }
+    None => c
+  }
+}
+
+///|
+pub fn cvd_previews(hex : String) -> Array[(String, String, String)] {
+  let c = parse_hex_or(hex, @Colors.Color::rgb(r=128, g=128, b=128))
+  let entries : Array[(String, @Colors.Color)] = [
+    ("Protanopia", apply_cvd_color(c, "protanopia", 1.0)),
+    ("Deuteranopia", apply_cvd_color(c, "deuteranopia", 1.0)),
+    ("Tritanopia", apply_cvd_color(c, "tritanopia", 1.0)),
+    ("Achromatopsia", apply_cvd_color(c, "achromatopsia", 1.0)),
+  ]
+  entries.map(fn(p) { (p.0, p.1.to_hex().to_lower(), contrast_text_hex(p.1)) })
+}
+
+///|
 fn swatch_from_color(
   step : String,
   c : @Colors.Color,
@@ -190,11 +248,15 @@ fn swatch_from_color(
   let rgba = c.to_rgba()
   let bg_rgba = bg.to_rgba()
   let ok = rgba.to_oklch()
+  let lab = rgba.to_lab()
   {
     step,
     hex: c.to_hex().to_lower(),
     on_hex: contrast_text_hex(c),
     oklch_l: round1(ok.l),
+    oklch_c: round3(ok.c),
+    oklch_h: round1(ok.h),
+    lab_l: round1(lab.l),
     wcag: round2(@ColorsDesign.wcag_contrast(rgba, bg_rgba)),
     apca: round1(@ColorsDesign.contrast_apca(text=rgba, bg=bg_rgba)),
     level: level_str(@ColorsDesign.wcag_level(rgba, bg_rgba)),
@@ -243,13 +305,37 @@ pub fn StudioConfig::scheme(
 }
 
 ///|
+fn apply_pinned_slots(
+  pal : @TailwindTokens.SemanticPalette,
+  pinned : Map[String, String],
+) -> @TailwindTokens.SemanticPalette {
+  let mut cur = pal
+  pinned.each(fn(k, hex) {
+    match @Colors.Color::parse(hex.trim().to_owned()) {
+      Some(c) => {
+        let u32 = @TailwindTokens.RgbaColor::from_color(c).to_u32()
+        cur = cur.with_slot(k, u32)
+      }
+      None => ()
+    }
+  })
+  cur
+}
+
+///|
 fn preview_token_map(
   scheme : @ColorsDesign.SurfaceScheme,
   shape : @TailwindTokens.ThemeShape,
+  pinned : Map[String, String],
+  cvd_mode : String,
+  cvd_severity : Double,
 ) -> Map[String, UInt32] {
   let m = @TailwindTokens.surface_scheme_to_token_map(scheme)
   @TailwindTokens.surface_edge_tokens(scheme, shape).each(fn(k, v) { m[k] = v })
-  let pal = @TailwindTokens.SemanticPalette::from_scheme(scheme)
+  let pal = apply_pinned_slots(
+    @TailwindTokens.SemanticPalette::from_scheme(scheme),
+    pinned,
+  )
   m["surface"] = pal.surface
   m["panel"] = pal.panel
   m["raised"] = pal.raised
@@ -257,6 +343,85 @@ fn preview_token_map(
   @TailwindTokens.surface_material_tokens(scheme, shape).each(fn(k, v) {
     m[k] = v
   })
+  pinned.each(fn(k, hex) {
+    match @Colors.Color::parse(hex.trim().to_owned()) {
+      Some(c) => {
+        let u32 = @TailwindTokens.RgbaColor::from_color(c).to_u32()
+        match k {
+          "canvas" => {
+            m["canvas"] = u32
+            m["background"] = u32
+            m["surface-under"] = u32
+          }
+          "surface" => {
+            m["surface"] = u32
+            m["card"] = u32
+            m["popover"] = u32
+            m["sidebar"] = u32
+          }
+          "panel" => {
+            m["panel"] = u32
+            m["secondary"] = u32
+            m["muted"] = u32
+          }
+          "raised" => {
+            m["raised"] = u32
+            m["elevated"] = u32
+            m["hover"] = u32
+          }
+          "label" => {
+            m["label"] = u32
+            m["foreground"] = u32
+            m["card-foreground"] = u32
+            m["sidebar-foreground"] = u32
+          }
+          "muted" => {
+            m["muted-foreground"] = u32
+            m["text-muted"] = u32
+          }
+          "accent" => {
+            m["accent"] = u32
+            m["primary"] = u32
+            m["ring"] = u32
+            m["text-accent"] = u32
+          }
+          "inactive_accent" | "inactive-accent" => {
+            m["inactive-accent"] = u32
+            m["inactive_accent"] = u32
+          }
+          "on_accent" | "on-accent" => {
+            m["on_accent"] = u32
+            m["on-accent"] = u32
+            m["primary-foreground"] = u32
+          }
+          "border" => {
+            m["border"] = u32
+            m["input"] = u32
+            m["border-soft"] = u32
+          }
+          "danger" => {
+            m["danger"] = u32
+            m["destructive"] = u32
+          }
+          "success" => m["success"] = u32
+          _ => m[k] = u32
+        }
+      }
+      None => ()
+    }
+  })
+  if parse_cvd_mode(cvd_mode) is Some(_) && cvd_severity > 0.0 {
+    let keys : Array[String] = []
+    m.each(fn(k, _v) { keys.push(k) })
+    for k in keys {
+      let v = m[k]
+      let orig = @Colors.Color::from_packed(v)
+      if orig.a() > 0 {
+        let sim = apply_cvd_color(orig, cvd_mode, cvd_severity)
+        m[k] = @TailwindTokens.RgbaColor::from_color(sim).to_u32()
+      }
+    }
+  }
   m
 }
 
@@ -288,8 +453,24 @@ pub fn StudioConfig::to_design_spec(
   let base = @TailwindTokens.default_design_system()
     .extend_spec(name~, tokens_patch={
       ..@TailwindTokens.DesignTokensPatch::empty(),
-      light: Some(preview_token_map(light, self.shape)),
-      dark: Some(preview_token_map(dark, self.shape)),
+      light: Some(
+        preview_token_map(
+          light,
+          self.shape,
+          self.pinned_slots,
+          self.cvd_mode,
+          self.cvd_severity,
+        ),
+      ),
+      dark: Some(
+        preview_token_map(
+          dark,
+          self.shape,
+          self.pinned_slots,
+          self.cvd_mode,
+          self.cvd_severity,
+        ),
+      ),
     })
     .extend_spec(name~, tokens_patch=self.shape.to_patch())
     .extend_spec(name~, tokens_patch=self.extra_patch())
@@ -411,12 +592,15 @@ pub fn compute_snapshot(cfg : StudioConfig) -> StudioSnapshot {
       let ok500 = h.accessible[5]
       let hsl500 = h.naive_hsl[5]
       step500_pairs.push({ name: h.name, naive: hsl500, oklch: ok500, })
-      oklch_ls.push(ok500.oklch_l)
-      hsl_ls.push(hsl500.oklch_l)
+      oklch_ls.push(ok500.lab_l)
+      hsl_ls.push(hsl500.lab_l)
     }
   }
 
-  let pal = @TailwindTokens.SemanticPalette::from_scheme(scheme)
+  let pal = apply_pinned_slots(
+    @TailwindTokens.SemanticPalette::from_scheme(scheme),
+    cfg.pinned_slots,
+  )
   let semantic_slots : Array[(String, String, String)] = []
   for pair in pal.slots() {
     let col = @Colors.Color::from_packed(pair.1)
@@ -433,7 +617,44 @@ pub fn compute_snapshot(cfg : StudioConfig) -> StudioSnapshot {
     fill_info("Info", scheme.seed.info, scheme.info, scheme.on_info),
   ]
 
-  let active_tokens = preview_token_map(scheme, cfg.shape)
+  let accent_steps = hues[0].accessible
+  let accent_matrix : Array[Array[(Double, Double)]] = []
+  for r in 0..<accent_steps.length() {
+    let fg_col = parse_hex_or(accent_steps[r].hex, surface).to_rgba()
+    let row : Array[(Double, Double)] = []
+    for c in 0..<accent_steps.length() {
+      let bg_col = parse_hex_or(accent_steps[c].hex, surface).to_rgba()
+      row.push(
+        (
+          round2(@ColorsDesign.wcag_contrast(fg_col, bg_col)),
+          round1(@ColorsDesign.contrast_apca(text=fg_col, bg=bg_col)),
+        ),
+      )
+    }
+    accent_matrix.push(row)
+  }
+
+  let active_tokens = preview_token_map(
+    scheme,
+    cfg.shape,
+    cfg.pinned_slots,
+    cfg.cvd_mode,
+    cfg.cvd_severity,
+  )
+  let token_keys : Array[String] = []
+  active_tokens.each(fn(k, _v) { token_keys.push(k) })
+  token_keys.sort()
+  let token_entries : Array[(String, String, String, Double)] = []
+  let surf_rgba = surface.to_rgba()
+  for k in token_keys {
+    let col = @Colors.Color::from_packed(active_tokens[k])
+    if col.a() > 0 {
+      let w = round2(@ColorsDesign.wcag_contrast(col.to_rgba(), surf_rgba))
+      token_entries.push(
+        (k, col.to_hex().to_lower(), contrast_text_hex(col), w),
+      )
+    }
+  }
   let audits : Array[AuditRow] = []
   let mut passed_count : Int32 = 0
   let audit_list = @TailwindTokens.audit_for_target(scheme, cfg.target)
@@ -466,6 +687,8 @@ pub fn compute_snapshot(cfg : StudioConfig) -> StudioSnapshot {
     hsl_l_spread: l_spread(hsl_ls),
     semantic_slots,
     fills,
+    accent_matrix,
+    token_entries,
     token_count: active_tokens.length(),
     audits,
     audit_passed: passed_count,
@@ -497,6 +720,9 @@ pub fn config_from_recipe(r : @TailwindTokens.StyleRecipe) -> StudioConfig {
     springs: r.springs,
     type_scale: r.type_scale,
     type_leading: r.type_leading,
+    pinned_slots: Map([]),
+    cvd_mode: "none",
+    cvd_severity: 1.0,
   }
 }
 
@@ -650,12 +876,51 @@ pub fn builtin_presets() -> Array[StudioPreset] {
       @Colors.Color::rgb(r=250, g=250, b=247),
     ),
   }
+  let base_codex_green = {
+    ..base_stripe,
+    name: "Codex Green",
+    preset_id: "codex-green",
+    accent: parse_hex_or("#1f883d", @Colors.Color::rgb(r=31, g=136, b=61)),
+    light_surface: parse_hex_or(
+      "#f6f8fa",
+      @Colors.Color::rgb(r=246, g=248, b=250),
+    ),
+    light_ink: parse_hex_or("#1f2328", @Colors.Color::rgb(r=31, g=35, b=40)),
+  }
+  let base_rose_obsidian = {
+    ..base_stripe,
+    name: "Rose Obsidian",
+    preset_id: "rose-obsidian",
+    accent: parse_hex_or("#e11d48", @Colors.Color::rgb(r=225, g=29, b=72)),
+    dark_surface: parse_hex_or("#120e12", @Colors.Color::rgb(r=18, g=14, b=18)),
+    dark_ink: parse_hex_or("#faf5f7", @Colors.Color::rgb(r=250, g=245, b=247)),
+    is_dark: true,
+  }
+  let base_amber_brutalist = {
+    ..base_stripe,
+    name: "Amber Brutalist",
+    preset_id: "amber-brutalist",
+    accent: parse_hex_or("#d97706", @Colors.Color::rgb(r=217, g=119, b=6)),
+    light_surface: parse_hex_or(
+      "#fffdf5",
+      @Colors.Color::rgb(r=255, g=253, b=245),
+    ),
+    light_ink: parse_hex_or("#1c1917", @Colors.Color::rgb(r=28, g=25, b=23)),
+    shape: @TailwindTokens.ThemeShape::new(
+      radius_style=@TailwindTokens.RadiusStyle::Sharp,
+      border_width=2.0,
+      surface=@TailwindTokens.SurfaceStyle::Tactile,
+    ),
+  }
   for
     pair in [
       (base_stripe, "WCAG + APCA"),
       (base_stripe_night, "Dark Slate"),
       (base_codex, "Desktop"),
+      (base_codex_green, "GitHub"),
       (base_emerald, "Editorial"),
+      (base_rose_obsidian, "Velvet Dark"),
+      (base_amber_brutalist, "2px Ink"),
     ] {
     let cfg = pair.0
     out.push({

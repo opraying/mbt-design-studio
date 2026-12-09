@@ -11,17 +11,32 @@ import {
 // Values
 pub fn studio_app(@UiNative.DeviceHub) -> @Ui.UiComp[Unit, StudioModel, StudioMsg, @Ui.NoEnv]
 
-pub fn studio_app_with(@UiNative.DeviceHub, preset_id? : String, tab? : StudioTab) -> @Ui.UiComp[Unit, StudioModel, StudioMsg, @Ui.NoEnv]
+pub fn studio_app_with(@UiNative.DeviceHub, preset_id? : String, tab? : StudioTab, showcase_screen? : String) -> @Ui.UiComp[Unit, StudioModel, StudioMsg, @Ui.NoEnv]
 
 // Errors
 
 // Types and methods
+pub(all) struct SavedThemeEntry {
+  id : String
+  name : String
+  config : @StudioCore.StudioConfig
+}
+
 pub(all) struct StudioModel {
   config : @StudioCore.StudioConfig
   snapshot : @StudioCore.StudioSnapshot
   active_preset_id : String
   active_tab : StudioTab
   open_sections : Map[String, Bool]
+  saved_themes : Array[SavedThemeEntry]
+  dirty : Bool
+  chart_hidden_hues : Map[String, Bool]
+  selected_swatch : (String, @StudioCore.SwatchInfo)?
+  matrix_mode : String
+  selected_matrix_cell : (Int32, Int32)
+  token_filter : String
+  export_format : String
+  import_json_text : String
   gallery_input : String
   gallery_email : String
   gallery_region : String
@@ -36,12 +51,32 @@ pub(all) struct StudioModel {
   gallery_toggle : String
   gallery_accordion_open : String
   gallery_dialog_open : Bool
+  gallery_demo_tab : String
+  gallery_page : Int32
+  gallery_dismissed_alerts : Map[String, Bool]
+  gallery_table_filter : String
+  gallery_selected_invoices : Map[String, Bool]
+  showcase_screen : String
+  showcase_window_active : Bool
+  showcase_active_thread : String
+  showcase_tool_open : Bool
+  showcase_approval : String
+  showcase_composer : String
+  showcase_sent_messages : Array[String]
+  showcase_dash_nav : String
+  showcase_invite_email : String
+  toast_title : String
   toast_text : String
   studio_dark : Bool
 }
 
 pub(all) enum StudioMsg {
   SelectPreset(String)
+  SaveTheme
+  SaveThemeCopy
+  LoadSavedTheme(String)
+  DeleteSavedTheme(String)
+  ResetDefaults
   SetPreviewDark(Bool)
   ToggleStudioDark
   ToggleWcagSolver
@@ -49,13 +84,40 @@ pub(all) enum StudioMsg {
   SetSurfaceContrast(Double)
   SetThemeName(String)
   SetSeedHex(String, String)
-  SetSurfaceStyle(String)
+  PinPaletteSlot(String, String)
+  UnpinPaletteSlot(String)
+  UnpinAllSlots
+  SetSpacingUnit(Double)
+  SetRadiusStyle(String)
   SetRadiusScale(Double)
+  SetCornerCurve(String)
+  SetBorderWidth(Double)
+  SetShadowStrength(Double)
+  SetSurfaceStyle(String)
+  SetTexture(String)
+  SetFontSans(String)
+  SetFontMono(String)
+  SetTypeScale(Double)
+  SetTypeLeading(Double)
+  SetDuration(String, Double)
+  SetSpringPreset(String)
+  SetCvdMode(String)
+  SetCvdSeverity(Double)
   SetTab(StudioTab)
+  JumpToExport
   ToggleSection(String)
   CopyText(String, String)
   ClipboardDone(String, String)
   ClearToast
+  ToggleChartHue(String)
+  InspectSwatch(String, @StudioCore.SwatchInfo)
+  ClearSwatchInspector
+  SetMatrixMode(String)
+  SelectMatrixCell(Int32, Int32)
+  SetTokenFilter(String)
+  SetExportFormat(String)
+  SetImportJson(String)
+  ImportThemeJson
   GallerySetInput(String)
   GallerySetEmail(String)
   GalleryToggleRegion
@@ -70,13 +132,31 @@ pub(all) enum StudioMsg {
   GallerySetToggle(String)
   GalleryToggleAccordion(String)
   GallerySetDialogOpen(Bool)
+  GallerySetDemoTab(String)
+  GallerySetPage(Int32)
+  GalleryDismissAlert(String)
+  GalleryRestoreAlerts
+  GallerySetTableFilter(String)
+  GalleryToggleInvoice(String)
+  GallerySimulateProgress
+  GalleryShowToast(String, String)
+  ShowcaseSetScreen(String)
+  ShowcaseToggleWindowActive
+  ShowcaseSelectThread(String)
+  ShowcaseToggleTool
+  ShowcaseSetApproval(String)
+  ShowcaseSetComposer(String)
+  ShowcaseSendMessage
+  ShowcaseSetDashNav(String)
+  ShowcaseSetInviteEmail(String)
+  ShowcaseSendInvite
 }
 
 #derive(Eq, @debug.Debug)
 pub(all) enum StudioTab {
   Scales
   Gallery
-  Export
+  Showcase
 }
 
 // Type aliases

@@ -88,6 +88,12 @@ pub fn StudioSnapshot::to_css_variables(self : StudioSnapshot) -> String {
 }
 
 ///|
+/// Export HOLT direct `DesignSystemSpec` JSON string.
+pub fn StudioSnapshot::to_holt_json_str(self : StudioSnapshot) -> String {
+  self.design.to_json_str()
+}
+
+///|
 /// Export JSON DesignSystemSpec payload.
 pub fn StudioSnapshot::to_json_str(self : StudioSnapshot) -> String {
   Json::object(
@@ -102,4 +108,80 @@ pub fn StudioSnapshot::to_json_str(self : StudioSnapshot) -> String {
       ("designSystemJson", Json::string(self.design.to_json_str())),
     ]),
   ).stringify()
+}
+
+///|
+/// Import either a full `DesignSystemSpec` JSON string or a Studio bundle/patch JSON.
+pub fn StudioConfig::import_from_json(
+  self : StudioConfig,
+  raw : String,
+) -> StudioConfig? {
+  let trimmed = raw.trim().to_owned()
+  if trimmed.is_empty() {
+    return None
+  }
+  if @TailwindTokens.DesignSystemSpec::from_json_str(trimmed) is Some(spec) {
+    let light_accent = match spec.tokens.light.get("primary") {
+      Some(u) => @Colors.Color::from_packed(u)
+      None =>
+        match spec.tokens.light.get("accent") {
+          Some(u) => @Colors.Color::from_packed(u)
+          None => self.accent
+        }
+    }
+    let light_surf = match spec.tokens.light.get("surface") {
+      Some(u) => @Colors.Color::from_packed(u)
+      None => self.light_surface
+    }
+    return Some({
+      ..self,
+      name: if spec.name.is_empty() {
+        self.name
+      } else {
+        spec.name
+      },
+      accent: light_accent,
+      light_surface: light_surf,
+    })
+  }
+  let parsed = @json.parse(trimmed) catch { _ => return None }
+  match parsed {
+    Object(obj) => {
+      let next_name = match obj.get("name") {
+        Some(String(s)) => s
+        _ => self.name
+      }
+      let next_dark = match obj.get("isDark") {
+        Some(True) => true
+        Some(False) => false
+        _ => self.is_dark
+      }
+      let next_accent = match obj.get("accent") {
+        Some(String(s)) => parse_hex_or(s, self.accent)
+        _ => self.accent
+      }
+      let next_surface = match obj.get("surface") {
+        Some(String(s)) => parse_hex_or(s, self.light_surface)
+        _ => self.light_surface
+      }
+      if next_dark {
+        Some({
+          ..self,
+          name: next_name,
+          is_dark: next_dark,
+          accent: next_accent,
+          dark_surface: next_surface,
+        })
+      } else {
+        Some({
+          ..self,
+          name: next_name,
+          is_dark: next_dark,
+          accent: next_accent,
+          light_surface: next_surface,
+        })
+      }
+    }
+    _ => None
+  }
 }

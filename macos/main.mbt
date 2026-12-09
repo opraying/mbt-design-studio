@@ -1,6 +1,7 @@
 ///|
 /// Native macOS AppKit runner for Design System Studio (`UiAppKit` + `UiNative` + `UiKit`).
-/// Supports `--preset <id>`, `--tab <scales|gallery|export>`, `--screenshot <png>`,
+/// Supports `--preset <id>`, `--tab <scales|gallery|showcase>`, `--showcase <agent|dashboard>`,
+/// `--scroll-y <px>`, `--sidebar-scroll-y <px>`, `--screenshot <png>`,
 /// and `--smoke` / `--smoke-test` for headless CI & visual QA verification.
 
 ///|
@@ -48,7 +49,7 @@ fn parse_scroll_double(s : String) -> Double? {
 fn parse_tab_arg(raw : String) -> @StudioApp.StudioTab {
   match raw {
     "gallery" => Gallery
-    "export" => Export
+    "showcase" => Showcase
     _ => Scales
   }
 }
@@ -65,6 +66,7 @@ fn schedule_automation(
   smoke : Bool,
   screenshot_path : String?,
   scroll_y : Double?,
+  sidebar_scroll_y : Double?,
   keep_timers : Array[@Foundation.NSTimer],
 ) -> Unit {
   let timer = @Foundation.NSTimer::scheduled_timer_with_time_interval_repeats(
@@ -81,6 +83,10 @@ fn schedule_automation(
           "missing preview-workspace",
         )
         assert_cond(
+          surface.node_by_testid("tab-content-scales") is Some(_),
+          "missing tab-content-scales",
+        )
+        assert_cond(
           surface.click_testid("preset-joyful-tactile"),
           "failed to click preset-joyful-tactile",
         )
@@ -88,20 +94,30 @@ fn schedule_automation(
           root.model().active_preset_id == "joyful-tactile",
           "preset did not switch to joyful-tactile",
         )
-        assert_cond(
-          surface.click_testid("header-gallery-btn"),
-          "failed to click header-gallery-btn",
-        )
+        root.send(@StudioApp.StudioMsg::SetTab(Gallery))
+        root.flush()
         assert_cond(
           root.model().active_tab == @StudioApp.StudioTab::Gallery &&
           surface.node_by_testid("tab-content-gallery") is Some(_),
           "failed to switch to gallery tab",
+        )
+        root.send(@StudioApp.StudioMsg::SetTab(Showcase))
+        root.flush()
+        assert_cond(
+          root.model().active_tab == @StudioApp.StudioTab::Showcase &&
+          surface.node_by_testid("tab-content-showcase") is Some(_),
+          "failed to switch to showcase tab",
         )
         println("mbt-design-studio macos smoke: PASS")
       }
       match screenshot_path {
         Some(png_path) => {
           root.relayout()
+          match sidebar_scroll_y {
+            Some(sy) =>
+              ignore(surface.scroll_testid("inspector-sidebar", 0.0, sy))
+            None => ()
+          }
           match scroll_y {
             Some(sy) =>
               ignore(surface.scroll_testid("workspace-scroll", 0.0, sy))
@@ -129,8 +145,10 @@ fn main {
   let mut smoke = false
   let mut preset_id = "material-tonal"
   let mut tab : @StudioApp.StudioTab = Scales
+  let mut showcase_screen = "agent"
   let mut screenshot_path : String? = None
   let mut scroll_y : Double? = None
+  let mut sidebar_scroll_y : Double? = None
   let mut i = 1
   while i < args.length() {
     match args[i] {
@@ -145,6 +163,11 @@ fn main {
           i += 1
           tab = parse_tab_arg(args[i])
         }
+      "--showcase" =>
+        if i + 1 < args.length() {
+          i += 1
+          showcase_screen = args[i]
+        }
       "--screenshot" =>
         if i + 1 < args.length() {
           i += 1
@@ -154,6 +177,11 @@ fn main {
         if i + 1 < args.length() {
           i += 1
           scroll_y = parse_scroll_double(args[i])
+        }
+      "--sidebar-scroll-y" =>
+        if i + 1 < args.length() {
+          i += 1
+          sidebar_scroll_y = parse_scroll_double(args[i])
         }
       _ => ()
     }
@@ -175,7 +203,7 @@ fn main {
   let hub = @UiNative.DeviceHub::new()
   let (surface, root) = @UiAppKit.mount_window(
     window,
-    @StudioApp.studio_app_with(hub, preset_id~, tab~),
+    @StudioApp.studio_app_with(hub, preset_id~, tab~, showcase_screen~),
     (),
     device_hub=hub,
   )
@@ -207,7 +235,7 @@ fn main {
   let timers : Array[@Foundation.NSTimer] = []
   if smoke || screenshot_path is Some(_) {
     schedule_automation(
-      app, surface, root, smoke, screenshot_path, scroll_y, timers,
+      app, surface, root, smoke, screenshot_path, scroll_y, sidebar_scroll_y, timers,
     )
   }
 
