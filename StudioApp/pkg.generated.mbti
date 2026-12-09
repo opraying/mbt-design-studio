@@ -11,6 +11,8 @@ import {
 // Values
 pub fn studio_app(@UiNative.DeviceHub) -> @Ui.UiComp[Unit, StudioModel, StudioMsg, @Ui.NoEnv]
 
+pub fn studio_app_with(@UiNative.DeviceHub, preset_id? : String, tab? : StudioTab) -> @Ui.UiComp[Unit, StudioModel, StudioMsg, @Ui.NoEnv]
+
 // Errors
 
 // Types and methods
@@ -20,11 +22,15 @@ pub(all) struct StudioModel {
   active_preset_id : String
   active_tab : StudioTab
   open_sections : Map[String, Bool]
-  gallery_checked : Bool
-  gallery_switch : Bool
-  gallery_slider : Double
   gallery_input : String
+  gallery_email : String
+  gallery_checked_wcag : Bool
+  gallery_checked_dark : Bool
+  gallery_checked_corners : Bool
   gallery_radio : String
+  gallery_switch_motion : Bool
+  gallery_switch_autosave : Bool
+  gallery_slider : Double
   gallery_toggle : String
   gallery_accordion_open : String
   toast_text : String
@@ -47,11 +53,15 @@ pub(all) enum StudioMsg {
   CopyText(String, String)
   ClipboardDone(String, String)
   ClearToast
-  GalleryToggleCheck
-  GalleryToggleSwitch
-  GallerySetSlider(Double)
   GallerySetInput(String)
+  GallerySetEmail(String)
+  GalleryToggleWcag
+  GalleryToggleDark
+  GalleryToggleCorners
   GallerySetRadio(String)
+  GalleryToggleMotion
+  GalleryToggleAutosave
+  GallerySetSlider(Double)
   GallerySetToggle(String)
   GalleryToggleAccordion(String)
 }

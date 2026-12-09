@@ -17,11 +17,15 @@ pub(all) struct StudioModel {
   active_preset_id : String
   active_tab : StudioTab
   open_sections : Map[String, Bool]
-  gallery_checked : Bool
-  gallery_switch : Bool
-  gallery_slider : Double
   gallery_input : String
+  gallery_email : String
+  gallery_checked_wcag : Bool
+  gallery_checked_dark : Bool
+  gallery_checked_corners : Bool
   gallery_radio : String
+  gallery_switch_motion : Bool
+  gallery_switch_autosave : Bool
+  gallery_slider : Double
   gallery_toggle : String
   gallery_accordion_open : String
   toast_text : String
@@ -45,11 +49,15 @@ pub(all) enum StudioMsg {
   CopyText(String, String)
   ClipboardDone(String, String)
   ClearToast
-  GalleryToggleCheck
-  GalleryToggleSwitch
-  GallerySetSlider(Double)
   GallerySetInput(String)
+  GallerySetEmail(String)
+  GalleryToggleWcag
+  GalleryToggleDark
+  GalleryToggleCorners
   GallerySetRadio(String)
+  GalleryToggleMotion
+  GalleryToggleAutosave
+  GallerySetSlider(Double)
   GallerySetToggle(String)
   GalleryToggleAccordion(String)
 }
@@ -79,10 +87,21 @@ fn parse_target_name(raw : String) -> @TailwindTokens.ContrastTarget {
 pub fn studio_app(
   hub : @UiNative.DeviceHub,
 ) -> @Ui.UiComp[Unit, StudioModel, StudioMsg, @Ui.NoEnv] {
+  studio_app_with(hub)
+}
+
+///|
+pub fn studio_app_with(
+  hub : @UiNative.DeviceHub,
+  preset_id~ : String = "material-tonal",
+  tab~ : StudioTab = Scales,
+) -> @Ui.UiComp[Unit, StudioModel, StudioMsg, @Ui.NoEnv] {
   @Ui.UiComp::make(
     "DesignSystemStudio",
     init=fn(ctx) {
-      let cfg = @StudioCore.default_config()
+      let cfg = @StudioCore.find_preset_config(preset_id).unwrap_or_else(fn() {
+        @StudioCore.default_config()
+      })
       let snapshot = @StudioCore.compute_snapshot(cfg)
       hub.set_design_system(snapshot.chrome_design)
       hub.set_scoped_design("preview", snapshot.design, dark=cfg.is_dark)
@@ -97,13 +116,17 @@ pub fn studio_app(
         config: cfg,
         snapshot,
         active_preset_id: cfg.preset_id,
-        active_tab: Scales,
+        active_tab: tab,
         open_sections,
-        gallery_checked: true,
-        gallery_switch: true,
-        gallery_slider: 64.0,
-        gallery_input: "opraying/ui-kit",
-        gallery_radio: "oklch",
+        gallery_input: "herdr-moonbit-migration",
+        gallery_email: "design@opraying",
+        gallery_checked_wcag: true,
+        gallery_checked_dark: false,
+        gallery_checked_corners: true,
+        gallery_radio: "comfortable",
+        gallery_switch_motion: false,
+        gallery_switch_autosave: true,
+        gallery_slider: 70.0,
         gallery_toggle: "aa",
         gallery_accordion_open: "tokens",
         toast_text: "",
@@ -172,7 +195,7 @@ pub fn studio_app(
           }
           ctx.set(m.with_config({ ..m.config, shape: next_shape, }, hub))
         }
-        SetTab(tab) => ctx.set({ ..m, active_tab: tab, })
+        SetTab(next_tab) => ctx.set({ ..m, active_tab: next_tab, })
         ToggleSection(sec) => {
           let next = m.open_sections.copy()
           let cur = next.get(sec).unwrap_or(false)
@@ -187,13 +210,20 @@ pub fn studio_app(
           )
         ClipboardDone(_label, note) => ctx.set({ ..m, toast_text: note, })
         ClearToast => ctx.set({ ..m, toast_text: "", })
-        GalleryToggleCheck =>
-          ctx.set({ ..m, gallery_checked: !m.gallery_checked, })
-        GalleryToggleSwitch =>
-          ctx.set({ ..m, gallery_switch: !m.gallery_switch, })
-        GallerySetSlider(v) => ctx.set({ ..m, gallery_slider: v, })
         GallerySetInput(s) => ctx.set({ ..m, gallery_input: s, })
+        GallerySetEmail(s) => ctx.set({ ..m, gallery_email: s, })
+        GalleryToggleWcag =>
+          ctx.set({ ..m, gallery_checked_wcag: !m.gallery_checked_wcag, })
+        GalleryToggleDark =>
+          ctx.set({ ..m, gallery_checked_dark: !m.gallery_checked_dark, })
+        GalleryToggleCorners =>
+          ctx.set({ ..m, gallery_checked_corners: !m.gallery_checked_corners, })
         GallerySetRadio(v) => ctx.set({ ..m, gallery_radio: v, })
+        GalleryToggleMotion =>
+          ctx.set({ ..m, gallery_switch_motion: !m.gallery_switch_motion, })
+        GalleryToggleAutosave =>
+          ctx.set({ ..m, gallery_switch_autosave: !m.gallery_switch_autosave, })
+        GallerySetSlider(v) => ctx.set({ ..m, gallery_slider: v, })
         GallerySetToggle(v) => ctx.set({ ..m, gallery_toggle: v, })
         GalleryToggleAccordion(id) =>
           ctx.set({

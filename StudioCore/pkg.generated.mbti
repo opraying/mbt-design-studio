@@ -40,6 +40,16 @@ pub(all) struct AuditRow {
   passed : Bool
 }
 
+pub(all) struct FillSolverInfo {
+  name : String
+  seed_hex : String
+  fill_hex : String
+  on_hex : String
+  wcag : Double
+  apca : Double
+  adjusted : Bool
+}
+
 pub(all) struct HueRamp {
   name : String
   seed_hex : String
@@ -70,6 +80,9 @@ pub(all) struct StudioConfig {
   enforce_wcag : Bool
   target : @TailwindTokens.ContrastTarget
   shape : @TailwindTokens.ThemeShape
+  radius_overrides : Map[String, Double]
+  durations : Map[String, Double]
+  springs : Map[String, (Double, Double, Double)]
   type_scale : Double
   type_leading : Double
 }
@@ -86,6 +99,7 @@ pub(all) struct StudioPreset {
   tagline : String
   accent_hex : String
   surface_hex : String
+  swatches : Array[String]
   config : StudioConfig
 }
 
@@ -100,6 +114,9 @@ pub(all) struct StudioSnapshot {
   step500_pairs : Array[Step500Pair]
   oklch_l_spread : Double
   hsl_l_spread : Double
+  semantic_slots : Array[(String, String, String)]
+  fills : Array[FillSolverInfo]
+  token_count : Int32
   audits : Array[AuditRow]
   audit_passed : Int32
   audit_total : Int32

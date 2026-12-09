@@ -1,8 +1,9 @@
 ///|
 /// Pure Design System Studio engine (`native+js`, zero FFI):
 /// OKLCH + WCAG/APCA surface solver, 6-hue 50–900 accessible ramps,
-/// Naive HSL vs OKLCH step-500 comparison + L* spread, semantic audit rows,
-/// 5 Signature Styles, 4 HOLT Families, and classic Studio presets.
+/// Naive HSL vs OKLCH step-500 comparison + L* spread, 12-slot HOLT SemanticPalette,
+/// Solid Fill Solver cards, semantic audit rows, 5 Signature Styles, 4 HOLT Families,
+/// and classic Studio presets.
 
 ///|
 pub(all) struct StudioConfig {
@@ -22,6 +23,9 @@ pub(all) struct StudioConfig {
   enforce_wcag : Bool
   target : @TailwindTokens.ContrastTarget
   shape : @TailwindTokens.ThemeShape
+  radius_overrides : Map[String, Double]
+  durations : Map[String, Double]
+  springs : Map[String, (Double, Double, Double)]
   type_scale : Double
   type_leading : Double
 }
@@ -34,6 +38,7 @@ pub(all) struct StudioPreset {
   tagline : String
   accent_hex : String
   surface_hex : String
+  swatches : Array[String]
   config : StudioConfig
 }
 
@@ -64,6 +69,17 @@ pub(all) struct Step500Pair {
 }
 
 ///|
+pub(all) struct FillSolverInfo {
+  name : String
+  seed_hex : String
+  fill_hex : String
+  on_hex : String
+  wcag : Double
+  apca : Double
+  adjusted : Bool
+}
+
+///|
 pub(all) struct AuditRow {
   pair : String
   fg_hex : String
@@ -87,6 +103,9 @@ pub(all) struct StudioSnapshot {
   step500_pairs : Array[Step500Pair]
   oklch_l_spread : Double
   hsl_l_spread : Double
+  semantic_slots : Array[(String, String, String)]
+  fills : Array[FillSolverInfo]
+  token_count : Int32
   audits : Array[AuditRow]
   audit_passed : Int32
   audit_total : Int32
@@ -242,28 +261,39 @@ fn preview_token_map(
 }
 
 ///|
-pub fn StudioConfig::to_design_spec(
+fn StudioConfig::extra_patch(
   self : StudioConfig,
-) -> @TailwindTokens.DesignSystemSpec {
-  let name = slugify(self.name)
-  let light = self.scheme(false, self.enforce_wcag)
-  let dark = self.scheme(true, self.enforce_wcag)
-  @TailwindTokens.shadcn_design_system()
-  .extend_spec(name~, tokens_patch={
+) -> @TailwindTokens.DesignTokensPatch {
+  {
     ..@TailwindTokens.DesignTokensPatch::empty(),
-    light: Some(preview_token_map(light, self.shape)),
-    dark: Some(preview_token_map(dark, self.shape)),
-  })
-  .extend_spec(name~, tokens_patch=self.shape.to_patch())
-  .extend_spec(name~, tokens_patch={
-    ..@TailwindTokens.DesignTokensPatch::empty(),
+    radii: Some(self.radius_overrides),
+    durations: Some(self.durations),
+    springs: Some(self.springs),
     text_scale: Some(
       @TailwindTokens.scaled_text_scale(
         scale=self.type_scale,
         leading=self.type_leading,
       ),
     ),
-  })
+  }
+}
+
+///|
+pub fn StudioConfig::to_design_spec(
+  self : StudioConfig,
+) -> @TailwindTokens.DesignSystemSpec {
+  let name = slugify(self.name)
+  let light = self.scheme(false, self.enforce_wcag)
+  let dark = self.scheme(true, self.enforce_wcag)
+  let base = @TailwindTokens.default_design_system()
+    .extend_spec(name~, tokens_patch={
+      ..@TailwindTokens.DesignTokensPatch::empty(),
+      light: Some(preview_token_map(light, self.shape)),
+      dark: Some(preview_token_map(dark, self.shape)),
+    })
+    .extend_spec(name~, tokens_patch=self.shape.to_patch())
+    .extend_spec(name~, tokens_patch=self.extra_patch())
+  @UiKitRecipes.with_kit_parts(base)
 }
 
 ///|
@@ -273,14 +303,15 @@ pub fn StudioConfig::to_semantic_spec(
   let name = slugify(self.name)
   let light = self.scheme(false, self.enforce_wcag)
   let dark = self.scheme(true, self.enforce_wcag)
-  @TailwindTokens.semantic_design_system(
+  let base = @TailwindTokens.semantic_design_system(
     light_scheme=light,
     dark_scheme=dark,
     light=@TailwindTokens.SemanticPalette::from_scheme(light),
     dark=@TailwindTokens.SemanticPalette::from_scheme(dark),
     name~,
     shape=self.shape,
-  )
+  ).extend_spec(name~, tokens_patch=self.extra_patch())
+  @UiKitRecipes.with_kit_parts(base)
 }
 
 ///|
@@ -328,6 +359,26 @@ fn l_spread(values : Array[Double]) -> Double {
 }
 
 ///|
+fn fill_info(
+  name : String,
+  raw : @Colors.Color,
+  fill : @Colors.Color,
+  on : @Colors.Color,
+) -> FillSolverInfo {
+  {
+    name,
+    seed_hex: raw.to_hex().to_lower(),
+    fill_hex: fill.to_hex().to_lower(),
+    on_hex: on.to_hex().to_lower(),
+    wcag: round2(@ColorsDesign.wcag_contrast(on.to_rgba(), fill.to_rgba())),
+    apca: round1(
+      @ColorsDesign.contrast_apca(text=on.to_rgba(), bg=fill.to_rgba()),
+    ),
+    adjusted: raw != fill,
+  }
+}
+
+///|
 pub fn compute_snapshot(cfg : StudioConfig) -> StudioSnapshot {
   let scheme = cfg.scheme(cfg.is_dark, cfg.enforce_wcag)
   let active_seed = {
@@ -339,7 +390,9 @@ pub fn compute_snapshot(cfg : StudioConfig) -> StudioSnapshot {
   let ink = active_seed.ink
   let design = cfg.to_design_spec()
   let semantic_design = cfg.to_semantic_spec()
-  let chrome_design = @TailwindTokens.shadcn_design_system()
+  let chrome_design = @UiKitRecipes.with_kit_parts(
+    @TailwindTokens.shadcn_design_system(),
+  )
 
   let hues = [
     build_hue_ramp("Accent", active_seed.accent, surface),
@@ -363,6 +416,24 @@ pub fn compute_snapshot(cfg : StudioConfig) -> StudioSnapshot {
     }
   }
 
+  let pal = @TailwindTokens.SemanticPalette::from_scheme(scheme)
+  let semantic_slots : Array[(String, String, String)] = []
+  for pair in pal.slots() {
+    let col = @Colors.Color::from_packed(pair.1)
+    semantic_slots.push(
+      (pair.0, col.to_hex().to_lower(), contrast_text_hex(col)),
+    )
+  }
+
+  let fills : Array[FillSolverInfo] = [
+    fill_info("Accent", scheme.seed.accent, scheme.accent, scheme.on_accent),
+    fill_info("Success", scheme.seed.success, scheme.success, scheme.on_success),
+    fill_info("Warning", scheme.seed.warning, scheme.warning, scheme.on_warning),
+    fill_info("Danger", scheme.seed.danger, scheme.danger, scheme.on_danger),
+    fill_info("Info", scheme.seed.info, scheme.info, scheme.on_info),
+  ]
+
+  let active_tokens = preview_token_map(scheme, cfg.shape)
   let audits : Array[AuditRow] = []
   let mut passed_count : Int32 = 0
   let audit_list = @TailwindTokens.audit_for_target(scheme, cfg.target)
@@ -393,6 +464,9 @@ pub fn compute_snapshot(cfg : StudioConfig) -> StudioSnapshot {
     step500_pairs,
     oklch_l_spread: l_spread(oklch_ls),
     hsl_l_spread: l_spread(hsl_ls),
+    semantic_slots,
+    fills,
+    token_count: active_tokens.length(),
     audits,
     audit_passed: passed_count,
     audit_total: audit_list.length(),
@@ -418,6 +492,9 @@ pub fn config_from_recipe(r : @TailwindTokens.StyleRecipe) -> StudioConfig {
     enforce_wcag: r.light_seed.enforce_wcag,
     target: r.target,
     shape: r.shape,
+    radius_overrides: r.radii,
+    durations: r.durations,
+    springs: r.springs,
     type_scale: r.type_scale,
     type_leading: r.type_leading,
   }
@@ -432,10 +509,10 @@ pub fn config_from_holt_family(
   let dpal = @TailwindTokens.semantic_family_palette(family, dark=true)
   let base = config_from_recipe(@TailwindTokens.cupertino_glass_recipe())
   let name = match family {
-    Apple => "HOLT Apple"
-    Neutral => "HOLT Neutral"
-    Synth => "HOLT Synth"
-    Terminal => "HOLT Terminal"
+    Apple => "Apple"
+    Neutral => "Neutral"
+    Synth => "Synth"
+    Terminal => "Terminal"
   }
   let shape : @TailwindTokens.ThemeShape = {
     ..base.shape,
@@ -449,7 +526,7 @@ pub fn config_from_holt_family(
   }
   {
     ..base,
-    name,
+    name: "HOLT " + name,
     preset_id: "holt-" + family.name(),
     accent: @Colors.Color::from_packed(lpal.accent),
     success: @Colors.Color::from_packed(lpal.success),
@@ -464,6 +541,29 @@ pub fn config_from_holt_family(
 }
 
 ///|
+fn recipe_display_label(id : String, fallback : String) -> String {
+  match id {
+    "joyful-tactile" => "Cartridge"
+    "vaporwave-pixel" => "Tokyo 90s"
+    "material-tonal" => "Material 3"
+    "cupertino-glass" => "Apple HIG"
+    "fluent-mica" => "WinUI 3"
+    _ => fallback
+  }
+}
+
+///|
+fn config_swatches(cfg : StudioConfig) -> Array[String] {
+  [
+    cfg.accent.to_hex().to_lower(),
+    cfg.info.to_hex().to_lower(),
+    cfg.success.to_hex().to_lower(),
+    cfg.warning.to_hex().to_lower(),
+    cfg.danger.to_hex().to_lower(),
+  ]
+}
+
+///|
 pub fn builtin_presets() -> Array[StudioPreset] {
   let out : Array[StudioPreset] = []
   for r in @TailwindTokens.style_recipes() {
@@ -471,10 +571,11 @@ pub fn builtin_presets() -> Array[StudioPreset] {
     out.push({
       id: r.id,
       category: "Signature Styles",
-      name: r.name,
-      tagline: r.tagline,
+      name: recipe_display_label(r.id, r.name),
+      tagline: "\{r.name} · \{r.shape.surface.name()} · \{r.shape.texture.name()}",
       accent_hex: cfg.accent.to_hex().to_lower(),
       surface_hex: cfg.light_surface.to_hex().to_lower(),
+      swatches: config_swatches(cfg),
       config: cfg,
     })
   }
@@ -486,13 +587,24 @@ pub fn builtin_presets() -> Array[StudioPreset] {
       @TailwindTokens.SemanticFamily::Terminal,
     ] {
     let cfg = config_from_holt_family(family)
+    let short_name = match family {
+      Apple => "Apple"
+      Neutral => "Neutral"
+      Synth => "Synth"
+      Terminal => "Terminal"
+    }
     out.push({
       id: cfg.preset_id,
       category: "HOLT Families",
-      name: cfg.name,
-      tagline: "App shell · " + family.corner_curve().name(),
+      name: short_name,
+      tagline: family.corner_curve().name(),
       accent_hex: cfg.accent.to_hex().to_lower(),
       surface_hex: cfg.light_surface.to_hex().to_lower(),
+      swatches: [
+        cfg.accent.to_hex().to_lower(),
+        cfg.light_surface.to_hex().to_lower(),
+        cfg.dark_surface.to_hex().to_lower(),
+      ],
       config: cfg,
     })
   }
@@ -509,6 +621,13 @@ pub fn builtin_presets() -> Array[StudioPreset] {
     shape: @TailwindTokens.ThemeShape::new(
       surface=@TailwindTokens.SurfaceStyle::Soft,
     ),
+    radius_overrides: Map([]),
+  }
+  let base_stripe_night = {
+    ..base_stripe,
+    name: "Stripe Night",
+    preset_id: "stripe-night",
+    is_dark: true,
   }
   let base_codex = {
     ..base_stripe,
@@ -521,10 +640,22 @@ pub fn builtin_presets() -> Array[StudioPreset] {
     ),
     light_ink: parse_hex_or("#1f2328", @Colors.Color::rgb(r=31, g=35, b=40)),
   }
+  let base_emerald = {
+    ..base_stripe,
+    name: "Emerald Paper",
+    preset_id: "emerald-paper",
+    accent: parse_hex_or("#059669", @Colors.Color::rgb(r=5, g=150, b=105)),
+    light_surface: parse_hex_or(
+      "#fafaf7",
+      @Colors.Color::rgb(r=250, g=250, b=247),
+    ),
+  }
   for
     pair in [
-      (base_stripe, "WCAG + APCA Flagship"),
-      (base_codex, "Desktop Studio"),
+      (base_stripe, "WCAG + APCA"),
+      (base_stripe_night, "Dark Slate"),
+      (base_codex, "Desktop"),
+      (base_emerald, "Editorial"),
     ] {
     let cfg = pair.0
     out.push({
@@ -534,6 +665,7 @@ pub fn builtin_presets() -> Array[StudioPreset] {
       tagline: pair.1,
       accent_hex: cfg.accent.to_hex().to_lower(),
       surface_hex: cfg.light_surface.to_hex().to_lower(),
+      swatches: [cfg.accent.to_hex().to_lower()],
       config: cfg,
     })
   }
@@ -552,7 +684,7 @@ pub fn find_preset_config(id : String) -> StudioConfig? {
 
 ///|
 pub fn default_config() -> StudioConfig {
-  find_preset_config("cupertino-glass").unwrap_or_else(fn() {
-    config_from_recipe(@TailwindTokens.cupertino_glass_recipe())
+  find_preset_config("material-tonal").unwrap_or_else(fn() {
+    config_from_recipe(@TailwindTokens.material_tonal_recipe())
   })
 }

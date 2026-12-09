@@ -10,8 +10,8 @@ test "StudioApp mounts, switches presets/tabs/gallery, copies export, and isolat
     device=hub,
   )
 
-  // Initial state & scoped "preview" registration
-  assert_eq(root.model().active_preset_id, "cupertino-glass")
+  // Default preset is Material 3 ("material-tonal") matching Web Studio screenshot
+  assert_eq(root.model().active_preset_id, "material-tonal")
   assert_true(hub.scoped_design("preview") is Some(_))
   assert_true(host.node_by_testid("inspector-sidebar") is Some(_))
   assert_true(host.node_by_testid("preview-workspace") is Some(_))
@@ -37,7 +37,7 @@ test "StudioApp mounts, switches presets/tabs/gallery, copies export, and isolat
     preview_vis_before.view.background != preview_vis_after.view.background,
   )
 
-  // Switch tab to Components Gallery and interact with controls
+  // Switch tab to Components Gallery and interact with fixed controls
   let gal_btn = host.node_by_testid("header-gallery-btn").unwrap()
   host.click(gal_btn)
   assert_eq(root.model().active_tab, Gallery)
@@ -53,7 +53,11 @@ test "StudioApp mounts, switches presets/tabs/gallery, copies export, and isolat
 
   let g_switch = host.node_by_testid("gallery-switch").unwrap()
   host.click(g_switch)
-  assert_false(root.model().gallery_switch)
+  assert_false(root.model().gallery_switch_autosave)
+
+  let g_checkbox = host.node_by_testid("gallery-checkbox").unwrap()
+  host.click(g_checkbox)
+  assert_false(root.model().gallery_checked_wcag)
 
   // Export & clipboard toast
   root.send(SetTab(Export))
@@ -69,7 +73,6 @@ test "StudioApp mounts, switches presets/tabs/gallery, copies export, and isolat
   host.edit_text(seed_accent, "#ff3366")
   assert_eq(root.model().config.accent.to_hex().to_lower(), "#ff3366")
 
-  // Surface contrast slider update
   let contrast_slider = host.node_by_testid("surface-contrast-slider").unwrap()
   host.change_num(contrast_slider, 80.0)
   assert_true((root.model().config.contrast - 80.0).abs() < 1.0e-6)
