@@ -338,7 +338,7 @@ fn render_agent_workbench(
     ),
     // Plan card
     @UiNative.box(
-      class="p-3.5 rounded-(--radius-panel) bg-card border border-border flex flex-col gap-2.5 shadow-xs",
+      class="p-3.5 rounded-(--radius-panel) bg-card [backdrop-filter:var(--surface-backdrop)] border border-border flex flex-col gap-2.5 shadow-xs",
       [
         sc_eyebrow("Plan"),
         @UiNative.box(class="flex flex-row items-center gap-2.5", [
@@ -350,23 +350,25 @@ fn render_agent_workbench(
         ]),
         @UiNative.box(class="flex flex-row items-center gap-2.5", [
           sc_plan_done_mark(),
-          @UiNative.box(
-            class="flex flex-row flex-wrap items-baseline gap-x-1",
-            [
-              @UiNative.label(
-                "Add",
-                class="text-sm text-muted-foreground line-through",
-              ),
-              @UiNative.label(
-                "solve_fill_pair",
-                class="font-mono text-xs text-muted-foreground line-through",
-              ),
-              @UiNative.label(
-                "to ColorsDesign",
-                class="text-sm text-muted-foreground line-through",
-              ),
-            ],
-          ),
+          // Web: one `line-through` span around `Add <code>…</code> to …`:
+          // CSS draws the decoration once with the span's metrics, so the
+          // `text-xs` code does not get its own, lower strike. One 1px rule
+          // across the row reproduces that instead of three per-label strikes.
+          @UiNative.box(class="relative flex flex-row items-baseline gap-x-1", [
+            @UiNative.label("Add", class="text-sm text-muted-foreground"),
+            @UiNative.label(
+              "solve_fill_pair",
+              class="font-mono text-xs text-muted-foreground",
+            ),
+            @UiNative.label(
+              "to ColorsDesign",
+              class="text-sm text-muted-foreground",
+            ),
+            @UiNative.box(
+              class="pointer-events-none absolute left-0 right-0 top-1/2 h-px bg-muted-foreground",
+              [],
+            ),
+          ]),
         ]),
         @UiNative.box(class="flex flex-row items-center gap-2.5", [
           @UiNative.box(
@@ -510,7 +512,7 @@ fn render_agent_workbench(
           sc_workspace_item("⚙", "Settings"),
         ]),
         @UiNative.box(
-          class="mt-auto p-3 rounded-(--radius-panel) bg-card border border-border flex flex-col gap-2 shadow-xs",
+          class="mt-auto p-3 rounded-(--radius-panel) bg-card [backdrop-filter:var(--surface-backdrop)] border border-border flex flex-col gap-2 shadow-xs",
           [
             @UiNative.box(class="flex flex-row items-center justify-between", [
               @UiNative.label(
@@ -581,7 +583,7 @@ fn render_agent_workbench(
       ),
       // Composer (#app-composer)
       @UiNative.box(
-        class="m-4 mt-0 p-2.5 rounded-(--radius-card) bg-card border border-border shadow-(--shadow-card) flex flex-col gap-2",
+        class="m-4 mt-0 p-2.5 rounded-(--radius-card) bg-card [backdrop-filter:var(--surface-backdrop)] border border-border shadow-(--shadow-card) flex flex-col gap-2",
         [
           @UiNative.text_field(
             value=m.showcase_composer,
@@ -663,7 +665,7 @@ fn render_agent_workbench(
           @UiNative.box(class="grid grid-cols-6 gap-1.5", ribbon),
         ]),
         @UiNative.box(
-          class="mt-auto p-3.5 rounded-(--radius-panel) bg-card border border-border flex flex-col gap-2 shadow-xs",
+          class="mt-auto p-3.5 rounded-(--radius-panel) bg-card [backdrop-filter:var(--surface-backdrop)] border border-border flex flex-col gap-2 shadow-xs",
           [
             @UiNative.label(
               "Design system",
@@ -727,7 +729,7 @@ fn sc_kpi_card(
   rest : String,
 ) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
   @UiNative.box(
-    class="p-4 rounded-(--radius-card) bg-card border border-border shadow-(--shadow-card) flex flex-col gap-1.5 min-w-0",
+    class="p-4 rounded-(--radius-card) bg-card [backdrop-filter:var(--surface-backdrop)] border border-border shadow-(--shadow-card) flex flex-col gap-1.5 min-w-0",
     [
       @UiNative.label(title, class="text-xs text-muted-foreground"),
       @UiNative.label(
@@ -789,7 +791,7 @@ fn render_cloud_dashboard(
   m : StudioModel,
   _ds : @TailwindTokens.DesignSystemSpec,
 ) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
-  let card_cls = "p-4 rounded-(--radius-card) bg-card border border-border shadow-(--shadow-card) flex flex-col min-w-0"
+  let card_cls = "p-4 rounded-(--radius-card) bg-card [backdrop-filter:var(--surface-backdrop)] border border-border shadow-(--shadow-card) flex flex-col min-w-0"
   let bars = [
     ("bg-chart-1", "h-[68%]"),
     ("bg-chart-2", "h-[52%]"),
@@ -829,7 +831,7 @@ fn render_cloud_dashboard(
           sc_dash_nav_item(m, "team-billing", "Team & Billing"),
         ]),
         @UiNative.box(
-          class="p-3 rounded-(--radius-panel) bg-card border border-border flex flex-col gap-2 shadow-sm",
+          class="p-3 rounded-(--radius-panel) bg-card [backdrop-filter:var(--surface-backdrop)] border border-border flex flex-col gap-2 shadow-sm",
           [
             @UiNative.label(
               "MoonBit Edge",
@@ -1127,7 +1129,7 @@ fn render_showcase_tab(
     [
       preview_canvas("showcase"),
       @UiNative.box(
-        class="rounded-(--radius-card) border border-border overflow-hidden bg-window shadow-2xl flex flex-col",
+        class="rounded-(--radius-card) border border-border overflow-hidden bg-window [backdrop-filter:var(--surface-backdrop)] shadow-2xl flex flex-col",
         [
           // Title bar
           @UiNative.box(

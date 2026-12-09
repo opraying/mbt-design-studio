@@ -30,12 +30,12 @@ supported_targets = "native+js"
 description = "Cross-platform Design System Studio (OKLCH/WCAG/APCA color solver, Signature Styles & HOLT Families, Live UiKit Gallery, MoonBit/CSS/JSON exporters) built with opraying/ui-native and opraying/ui-kit"
 
 import {
-  "opraying/colors@0.4.1",
+  "opraying/colors@0.4.2",
   "opraying/tailwind@0.5.9",
   "opraying/fabric@0.5.18",
   "opraying/ui@0.5.3",
-  "opraying/ui-kit@0.4.9",
-  "opraying/ui-native@0.10.14",
+  "opraying/ui-kit@0.4.10",
+  "opraying/ui-native@0.10.15",
   "opraying/js@0.2.2",
   "opraying/objc2@0.9.3",
 }

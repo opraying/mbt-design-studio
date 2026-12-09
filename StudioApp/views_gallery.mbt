@@ -18,7 +18,7 @@ fn hero_display_title(preset_id : String, fallback : String) -> String {
 }
 
 ///|
-let gal_section_cls : String = "p-6 rounded-(--radius-card) bg-card text-card-foreground border border-border shadow-(--shadow-card) flex flex-col gap-5 min-w-0"
+let gal_section_cls : String = "p-6 rounded-(--radius-card) bg-card [backdrop-filter:var(--surface-backdrop)] text-card-foreground border border-border shadow-(--shadow-card) flex flex-col gap-5 min-w-0"
 
 ///|
 /// Web: `enabled:hover:[translate:var(--lift-x)_var(--lift-y)]
@@ -130,10 +130,14 @@ fn gal_rich(
   cls : String,
   runs : Array[(String, String)],
 ) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
-  let nodes : Array[@Ui.ViewNode[StudioMsg, @Ui.NoEnv]] = []
+  // Words separated by a space are separate flex items so the row wraps like
+  // inline text; pieces with no space between them (a run that does not end
+  // in a space followed by one that does not start with one, e.g. `mono` +
+  // `.`) form one unbreakable group, so punctuation never wraps alone.
+  let groups : Array[Array[(String, String)]] = []
+  let mut glue_prev = false
   for run in runs {
     let (text, run_cls) = run
-    let glue = !text.has_suffix(" ")
     let words : Array[String] = []
     for w in text.split(" ") {
       let s = w.to_owned()
@@ -141,10 +145,28 @@ fn gal_rich(
         words.push(s)
       }
     }
-    for i = 0; i < words.length(); i = i + 1 {
-      let last = i == words.length() - 1
+    for i, w in words {
+      if i == 0 && glue_prev && !text.has_prefix(" ") && !groups.is_empty() {
+        groups[groups.length() - 1].push((w, run_cls))
+      } else {
+        groups.push([(w, run_cls)])
+      }
+    }
+    if !words.is_empty() {
+      glue_prev = !text.has_suffix(" ")
+    }
+  }
+  let nodes : Array[@Ui.ViewNode[StudioMsg, @Ui.NoEnv]] = []
+  for gi, g in groups {
+    let gap = if gi == groups.length() - 1 { "" } else { " mr-1" }
+    if g.length() == 1 {
+      nodes.push(gal_t(g[0].0, g[0].1 + gap))
+    } else {
       nodes.push(
-        gal_t(words[i], if last && glue { run_cls } else { run_cls + " mr-1" }),
+        @UiNative.box(
+          class="flex flex-row items-baseline shrink-0" + gap,
+          g.map(fn(p) { gal_t(p.0, p.1) }),
+        ),
       )
     }
   }
@@ -525,7 +547,7 @@ fn gal_hero(
             )
           } else {
             @UiNative.box(
-              class="self-start max-w-full px-1.5 py-0.5 rounded-full bg-card border border-border",
+              class="self-start max-w-full px-1.5 py-0.5 rounded-full bg-card [backdrop-filter:var(--surface-backdrop)] border border-border",
               [
                 gal_t(
                   tag, "text-[10px] font-semibold text-muted-foreground whitespace-nowrap",
@@ -541,7 +563,7 @@ fn gal_hero(
   let body = "text-base text-muted-foreground"
   let code = "font-mono text-sm leading-6 text-foreground"
   @UiNative.box(
-    class="relative overflow-hidden p-7 rounded-(--radius-card) bg-card text-card-foreground border border-border shadow-(--shadow-card) grid grid-cols-1 xl:grid-cols-12 gap-8 min-w-0",
+    class="relative overflow-hidden p-7 rounded-(--radius-card) bg-card [backdrop-filter:var(--surface-backdrop)] text-card-foreground border border-border shadow-(--shadow-card) grid grid-cols-1 xl:grid-cols-12 gap-8 min-w-0",
     [
       @UiNative.box(class="xl:col-span-5 flex flex-col gap-4 min-w-0", [
         gal_t("Design System Program", gal_eyebrow_cls),
@@ -768,7 +790,7 @@ fn gal_forms(
     }
     region_children.push(
       @UiNative.box(
-        class="absolute z-20 top-full left-0 right-0 mt-2 p-1.5 rounded-(--radius-panel) bg-popover text-popover-foreground border border-border shadow-lg flex flex-col",
+        class="absolute z-20 top-full left-0 right-0 mt-2 p-1.5 rounded-(--radius-panel) bg-popover [backdrop-filter:var(--surface-backdrop)] text-popover-foreground border border-border shadow-lg flex flex-col",
         opts,
       ),
     )
@@ -1058,7 +1080,7 @@ fn gal_elevation(
     cls : String,
   ) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
     @UiNative.box(
-      class="h-20 rounded-(--radius-card) bg-card \{cls} flex flex-col items-center justify-center gap-0.5",
+      class="h-20 rounded-(--radius-card) bg-card [backdrop-filter:var(--surface-backdrop)] \{cls} flex flex-col items-center justify-center gap-0.5",
       [
         gal_t(name, "text-sm font-semibold whitespace-nowrap"),
         gal_t(note, "text-xs text-muted-foreground"),
@@ -1235,7 +1257,7 @@ fn gal_shape(
         ],
       ),
       @UiNative.box(
-        class="h-16 bg-card border border-border shadow-(--shadow-card) rounded-(--radius-card) flex flex-col items-center justify-center",
+        class="h-16 bg-card [backdrop-filter:var(--surface-backdrop)] border border-border shadow-(--shadow-card) rounded-(--radius-card) flex flex-col items-center justify-center",
         [
           gal_t("card", "text-sm font-semibold"),
           gal_t(gal_radius_text(ds, "card"), mono_muted),
@@ -1955,7 +1977,7 @@ fn gal_overlays(m : StudioModel) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
 ///|
 /// Web lines 1184-1218: the three hover-lift cards.
 fn gal_cards() -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
-  let card = "p-6 rounded-(--radius-card) bg-card text-card-foreground border border-border shadow-(--shadow-card) hover:shadow-lg hover:-translate-y-1 flex flex-col min-w-0"
+  let card = "p-6 rounded-(--radius-card) bg-card [backdrop-filter:var(--surface-backdrop)] text-card-foreground border border-border shadow-(--shadow-card) hover:shadow-lg hover:-translate-y-1 flex flex-col min-w-0"
   let feature = fn(text : String) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
     @UiNative.box(class="flex flex-row items-center gap-2.5", [
       @UiNative.box(

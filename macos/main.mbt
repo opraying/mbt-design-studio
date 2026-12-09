@@ -126,29 +126,61 @@ fn schedule_automation(
           root.model().sheet_rules > 0,
           "live TailwindSheet stats were not published",
         )
+        // Cartridge stacks its halftone texture over the whole gallery: real
+        // window hit testing must fall through it (pointer-events-none) to
+        // the controls underneath.
         assert_cond(
-          surface.click_testid("gallery-primary-btn"),
-          "failed to click gallery-primary-btn",
+          surface.node_by_testid("gallery-texture") is Some(_),
+          "missing gallery-texture overlay",
+        )
+        assert_cond(
+          surface.click_through_window_testid("gallery-primary-btn"),
+          "gallery-texture intercepted the click on gallery-primary-btn",
         )
         assert_cond(
           surface.node_by_testid("studio-toast") is Some(_),
           "studio-toast did not appear after gallery-primary-btn click",
         )
         assert_cond(
-          surface.click_testid("gallery-switch"),
-          "failed to click gallery-switch",
+          surface.click_through_window_testid("gallery-switch"),
+          "gallery-texture intercepted the click on gallery-switch",
         )
         assert_cond(
           !root.model().gallery_switch_autosave,
           "gallery-switch did not toggle",
         )
         assert_cond(
-          surface.click_testid("gallery-checkbox"),
-          "failed to click gallery-checkbox",
+          surface.click_through_window_testid("gallery-checkbox"),
+          "gallery-texture intercepted the click on gallery-checkbox",
         )
         assert_cond(
           !root.model().gallery_checked_wcag,
           "gallery-checkbox did not toggle",
+        )
+        // Tokyo 90s: scanlines over the gallery and the showcase.
+        assert_cond(
+          surface.click_testid("preset-vaporwave-pixel"),
+          "failed to click preset-vaporwave-pixel",
+        )
+        assert_cond(
+          root.model().active_preset_id == "vaporwave-pixel",
+          "preset did not switch to vaporwave-pixel",
+        )
+        assert_cond(
+          surface.click_through_window_testid("gallery-checkbox"),
+          "scanlines intercepted the click on gallery-checkbox",
+        )
+        assert_cond(
+          root.model().gallery_checked_wcag,
+          "gallery-checkbox did not toggle back under scanlines",
+        )
+        assert_cond(
+          surface.click_through_window_testid("gallery-primary-btn"),
+          "scanlines intercepted the click on gallery-primary-btn",
+        )
+        assert_cond(
+          surface.node_by_testid("studio-toast") is Some(_),
+          "studio-toast missing after the Tokyo gallery-primary-btn click",
         )
         assert_cond(
           surface.click_testid("view-tab-showcase"),
@@ -160,8 +192,21 @@ fn schedule_automation(
           "failed to switch to showcase tab",
         )
         assert_cond(
-          surface.click_testid("showcase-screen-dashboard"),
-          "failed to click showcase-screen-dashboard",
+          surface.node_by_testid("showcase-texture") is Some(_),
+          "missing showcase-texture overlay",
+        )
+        let active_before = root.model().showcase_window_active
+        assert_cond(
+          surface.click_through_window_testid("showcase-window-active-switch"),
+          "scanlines intercepted the click on showcase-window-active-switch",
+        )
+        assert_cond(
+          root.model().showcase_window_active != active_before,
+          "showcase-window-active-switch did not toggle",
+        )
+        assert_cond(
+          surface.click_through_window_testid("showcase-screen-dashboard"),
+          "scanlines intercepted the click on showcase-screen-dashboard",
         )
         assert_cond(
           root.model().showcase_screen == "dashboard",
