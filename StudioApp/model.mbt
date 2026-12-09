@@ -107,6 +107,8 @@ pub(all) enum StudioMsg {
   JumpToExport
   ToggleSection(String)
   CopyText(String, String)
+  CopyExport(String)
+  DownloadExport(String)
   ClipboardDone(String, String)
   ClearToast
   // Scales
@@ -170,6 +172,54 @@ fn StudioModel::with_config(
 }
 
 ///|
+fn export_payload(m : StudioModel, format : String) -> (String, String, String) {
+  match format {
+    "shadcn-css" =>
+      (
+        "shadcn OKLCH vars",
+        "shadcn.css",
+        m.snapshot.design.to_oklch_css_variables_stylesheet(),
+      )
+    "codex-css" =>
+      (
+        "Codex Desktop vars",
+        "codex.css",
+        m.snapshot.semantic_design.to_oklch_css_variables_stylesheet(),
+      )
+    "holt-json" =>
+      (
+        "HOLT DesignSystemSpec JSON",
+        "holt.design-system.json",
+        m.snapshot.to_holt_json_str(),
+      )
+    "mbt" => ("MoonBit code", "design_system.mbt", m.config.to_moonbit_code())
+    "ds-json" =>
+      (
+        "DesignSystem JSON",
+        "design-system.json",
+        m.snapshot.design.to_json_str(),
+      )
+    "theme-mbt" =>
+      (
+        "MoonBit ThemeSeed",
+        "theme.mbt",
+        "// ThemeSeed for \{m.config.name}\n" + m.config.to_moonbit_code(),
+      )
+    "bundle-json" => ("Studio config", "studio.json", m.snapshot.to_json_str())
+    "page-css" =>
+      (
+        "Compiled page CSS",
+        "page.css",
+        m.snapshot.chrome_design.to_oklch_css_variables_stylesheet() +
+        "\n/* [data-ds-preview] */\n" +
+        m.snapshot.to_css_variables(),
+      )
+    _ =>
+      ("CSS Variables + @theme", "tailwind.css", m.snapshot.to_css_variables())
+  }
+}
+
+///|
 fn parse_target_name(raw : String) -> @TailwindTokens.ContrastTarget {
   match raw {
     "soft" => @TailwindTokens.ContrastTarget::Soft
@@ -206,7 +256,7 @@ pub fn studio_app_with(
         ("theme", true),
         ("appearance", true),
         ("presets", true),
-        ("seeds", false),
+        ("seeds", true),
         ("palette", false),
         ("shape", false),
         ("typography", false),
@@ -342,9 +392,11 @@ pub fn studio_app_with(
         SetPreviewDark(is_dark) =>
           ctx.set(m.with_config({ ..m.config, is_dark, }, hub))
         ToggleStudioDark => {
-          let next_dark = !m.studio_dark
-          hub.set_color_scheme(if next_dark { Dark } else { Light })
-          ctx.set({ ..m, studio_dark: next_dark, })
+          let next_dark = !m.config.is_dark
+          ctx.set({
+            ..m.with_config({ ..m.config, is_dark: next_dark, }, hub),
+            studio_dark: next_dark,
+          })
         }
         ToggleWcagSolver =>
           ctx.set(
@@ -560,6 +612,26 @@ pub fn studio_app_with(
               ClipboardDone(label, "Copied \{label} to clipboard")
             }),
           )
+        CopyExport(format) => {
+          let (label, _ext, content) = export_payload(m, format)
+          ctx.run_one(
+            @UiNative.copy_clipboard(content, on_done=fn(_res) {
+              ClipboardDone(label, "Copied \{label} to clipboard")
+            }),
+          )
+        }
+        DownloadExport(format) => {
+          let (label, ext, content) = export_payload(m, format)
+          let slug = @StudioCore.slugify(m.config.name)
+          ctx.run_one(
+            @UiNative.copy_clipboard(content, on_done=fn(_res) {
+              ClipboardDone(
+                "Prepared \{slug}.\{ext}",
+                "Copied \{label} (\{slug}.\{ext}) to clipboard",
+              )
+            }),
+          )
+        }
         ClipboardDone(title, note) =>
           ctx.set({ ..m, toast_title: title, toast_text: note, })
         ClearToast => ctx.set({ ..m, toast_text: "", })

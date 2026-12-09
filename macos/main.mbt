@@ -94,19 +94,80 @@ fn schedule_automation(
           root.model().active_preset_id == "joyful-tactile",
           "preset did not switch to joyful-tactile",
         )
-        root.send(@StudioApp.StudioMsg::SetTab(Gallery))
-        root.flush()
+        assert_cond(
+          surface.click_testid("view-tab-gallery"),
+          "failed to click view-tab-gallery",
+        )
         assert_cond(
           root.model().active_tab == @StudioApp.StudioTab::Gallery &&
           surface.node_by_testid("tab-content-gallery") is Some(_),
           "failed to switch to gallery tab",
         )
-        root.send(@StudioApp.StudioMsg::SetTab(Showcase))
-        root.flush()
+        assert_cond(
+          surface.click_testid("gallery-primary-btn"),
+          "failed to click gallery-primary-btn",
+        )
+        assert_cond(
+          surface.node_by_testid("studio-toast") is Some(_),
+          "studio-toast did not appear after gallery-primary-btn click",
+        )
+        assert_cond(
+          surface.click_testid("gallery-switch"),
+          "failed to click gallery-switch",
+        )
+        assert_cond(
+          !root.model().gallery_switch_autosave,
+          "gallery-switch did not toggle",
+        )
+        assert_cond(
+          surface.click_testid("gallery-checkbox"),
+          "failed to click gallery-checkbox",
+        )
+        assert_cond(
+          !root.model().gallery_checked_wcag,
+          "gallery-checkbox did not toggle",
+        )
+        assert_cond(
+          surface.click_testid("view-tab-showcase"),
+          "failed to click view-tab-showcase",
+        )
         assert_cond(
           root.model().active_tab == @StudioApp.StudioTab::Showcase &&
           surface.node_by_testid("tab-content-showcase") is Some(_),
           "failed to switch to showcase tab",
+        )
+        assert_cond(
+          surface.click_testid("showcase-screen-dashboard"),
+          "failed to click showcase-screen-dashboard",
+        )
+        assert_cond(
+          root.model().showcase_screen == "dashboard",
+          "showcase-screen did not switch to dashboard",
+        )
+        assert_cond(
+          surface.click_testid("view-tab-scales"),
+          "failed to click view-tab-scales",
+        )
+        assert_cond(
+          root.model().active_tab == @StudioApp.StudioTab::Scales,
+          "failed to switch back to scales tab",
+        )
+        assert_cond(
+          surface.click_testid("header-export-mbt"),
+          "failed to click header-export-mbt",
+        )
+        assert_cond(
+          surface.node_by_testid("studio-toast") is Some(_),
+          "studio-toast missing after header-export-mbt",
+        )
+        assert_cond(
+          surface.click_testid("header-export-btn"),
+          "failed to click header-export-btn",
+        )
+        assert_cond(
+          root.model().active_tab == @StudioApp.StudioTab::Scales &&
+          surface.node_by_testid("studio-toast") is Some(_),
+          "header-export-btn did not activate scales + toast",
         )
         println("mbt-design-studio macos smoke: PASS")
       }

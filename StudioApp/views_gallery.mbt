@@ -552,7 +552,13 @@ fn gal_hero(
         @UiNative.box(class="flex flex-row flex-wrap gap-2", chips),
         @UiNative.box(class="flex flex-row flex-wrap gap-2 pt-1", [
           gal_btn("Export to HOLT", on_press=JumpToExport),
-          gal_btn("Open Spring Lab", tone="secondary"),
+          gal_btn(
+            "Open Spring Lab",
+            tone="secondary",
+            on_press=GalleryShowToast(
+              "Spring Lab", "Interactive durations & spring curves live below",
+            ),
+          ),
         ]),
       ]),
       @UiNative.box(class="xl:col-span-7 flex flex-col gap-5 min-w-0", [
@@ -606,24 +612,80 @@ fn gal_buttons() -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
           on_press=GalleryShowToast("Primary", "Primary action triggered"),
           testid="gallery-primary-btn",
         ),
-        gal_btn("Secondary", tone="secondary"),
-        gal_btn("Outline", tone="outline"),
-        gal_btn("Ghost", tone="ghost"),
-        gal_btn("Delete", tone="destructive"),
+        gal_btn(
+          "Secondary",
+          tone="secondary",
+          on_press=GalleryShowToast("Secondary", "Secondary action triggered"),
+        ),
+        gal_btn(
+          "Outline",
+          tone="outline",
+          on_press=GalleryShowToast("Outline", "Outline action triggered"),
+        ),
+        gal_btn(
+          "Ghost",
+          tone="ghost",
+          on_press=GalleryShowToast("Ghost", "Ghost action triggered"),
+        ),
+        gal_btn(
+          "Delete",
+          tone="destructive",
+          on_press=GalleryShowToast("Delete", "Destructive action triggered"),
+        ),
       ]),
       @UiNative.box(class="flex flex-row flex-wrap items-center gap-2.5", [
-        gal_btn("✓ Approve", tone="success"),
-        gal_btn("Review", tone="warning"),
-        gal_btn("Details", tone="info"),
+        gal_btn(
+          "✓ Approve",
+          tone="success",
+          on_press=GalleryShowToast(
+            "Approve", "Approved with APCA contrast check",
+          ),
+        ),
+        gal_btn(
+          "Review",
+          tone="warning",
+          on_press=GalleryShowToast("Review", "Queued for accessibility review"),
+        ),
+        gal_btn(
+          "Details",
+          tone="info",
+          on_press=GalleryShowToast("Details", "Inspecting token details"),
+        ),
         gal_btn("Disabled", disabled=true),
-        gal_btn("Deploy"),
+        gal_btn(
+          "Deploy",
+          on_press=GalleryShowToast(
+            "Deploy", "Deploying active DesignSystemSpec",
+          ),
+        ),
       ]),
       @UiNative.box(class="flex flex-row flex-wrap items-center gap-2.5", [
-        gal_btn("Small", size="sm"),
-        gal_btn("Medium"),
-        gal_btn("Large", size="lg"),
-        gal_btn("＋", tone="secondary", size="icon"),
-        gal_btn("⋯", tone="ghost", size="icon"),
+        gal_btn(
+          "Small",
+          size="sm",
+          on_press=GalleryShowToast("Small", "Small button pressed"),
+        ),
+        gal_btn(
+          "Medium",
+          on_press=GalleryShowToast("Medium", "Medium button pressed"),
+        ),
+        gal_btn(
+          "Large",
+          size="lg",
+          on_press=GalleryShowToast("Large", "Large button pressed"),
+        ),
+        gal_btn(
+          "＋",
+          tone="secondary",
+          size="icon",
+          on_press=GalleryShowToast("Add", "Icon add button pressed"),
+        ),
+        gal_btn(
+          "⋯",
+          tone="ghost",
+          size="icon",
+          on_press=GalleryShowToast("More", "Icon menu button pressed"),
+        ),
       ]),
     ]),
     @UiNative.box(class="h-px bg-border-soft", []),
@@ -1354,7 +1416,14 @@ fn gal_motion(
           class="flex flex-row items-center justify-between gap-2",
           [
             gal_t("Durations", gal_caption_cls),
-            gal_btn("▶ Play", tone="secondary", size="sm"),
+            gal_btn(
+              "▶ Play",
+              tone="secondary",
+              size="sm",
+              on_press=GalleryShowToast(
+                "Durations", "Previewing fast / normal / slow motion tracks",
+              ),
+            ),
           ],
         ),
         @UiNative.box(class="flex flex-col gap-4", [
@@ -1453,7 +1522,7 @@ fn gal_motion(
                   "transition-transform ease-spring-" + active,
                   "text-xs font-mono text-muted-foreground",
                 ),
-                gal_btn("Toggle", size="sm"),
+                gal_btn("Toggle", size="sm", on_press=GalleryToggleMotion),
               ]),
             ],
           ),
@@ -1758,10 +1827,30 @@ fn gal_overlays(m : StudioModel) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
       [],
     ),
     @UiNative.box(class="flex flex-row flex-wrap items-center gap-2.5", [
-      @UiNative.box(class="relative", [gal_btn("Popover", tone="secondary")]),
-      @UiNative.box(class="relative", [gal_btn("Menu ▾", tone="secondary")]),
+      @UiNative.box(class="relative", [
+        gal_btn(
+          "Popover",
+          tone="secondary",
+          on_press=GalleryShowToast(
+            "Popover", "Anchored popover surface previewed",
+          ),
+        ),
+      ]),
+      @UiNative.box(class="relative", [
+        gal_btn(
+          "Menu ▾",
+          tone="secondary",
+          on_press=GalleryShowToast("Menu", "Action menu options ready"),
+        ),
+      ]),
       @UiNative.box(class="relative inline-flex flex-row", [
-        gal_btn("Tooltip", tone="outline"),
+        gal_btn(
+          "Tooltip",
+          tone="outline",
+          on_press=GalleryShowToast(
+            "Tooltip", "Shortcuts and contextual hints active",
+          ),
+        ),
       ]),
       gal_btn(
         "Open dialog",

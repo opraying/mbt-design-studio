@@ -227,7 +227,7 @@ fn render_workspace(m : StudioModel) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
           ]),
           shell_button(
             "HOLT export",
-            CopyText("MoonBit code", m.config.to_moonbit_code()),
+            CopyExport("mbt"),
             "px-3 py-1.5 rounded-lg bg-secondary border border-border hover:bg-hover active:scale-[0.97]",
             "text-xs font-semibold text-secondary-foreground",
             testid="header-export-mbt",
@@ -246,8 +246,16 @@ fn render_workspace(m : StudioModel) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
     body,
   ]
 
+  let workspace_children : Array[@Ui.ViewNode[StudioMsg, @Ui.NoEnv]] = [
+    @UiNative.scroll(
+      class="flex flex-col flex-1 min-w-0 h-full p-8 gap-6 max-w-[1440px] w-full mx-auto",
+      testid="workspace-scroll",
+      children,
+    ),
+  ]
+
   if m.gallery_dialog_open {
-    children.push(
+    workspace_children.push(
       @UiNative.with_testid(
         @UiNative.dialog(
           [
@@ -283,28 +291,24 @@ fn render_workspace(m : StudioModel) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
   }
 
   if !m.toast_text.is_empty() {
-    children.push(
-      @UiNative.with_testid(
-        @UiNative.toast(
-          title=m.toast_title,
-          body=m.toast_text,
-          design=preview_ds,
-          on_dismiss=ClearToast,
+    workspace_children.push(
+      @UiNative.box(class="absolute bottom-5 right-5 z-40 max-w-[420px]", [
+        @UiNative.with_testid(
+          @UiNative.toast(
+            title=m.toast_title,
+            body=m.toast_text,
+            design=preview_ds,
+            on_dismiss=ClearToast,
+          ),
+          "studio-toast",
         ),
-        "studio-toast",
-      ),
+      ]),
     )
   }
 
   @UiNative.box(
-    class="flex flex-col flex-1 min-w-0 h-full bg-background text-foreground",
+    class="relative flex flex-col flex-1 min-w-0 h-full bg-background text-foreground",
     testid="preview-workspace",
-    [
-      @UiNative.scroll(
-        class="flex flex-col flex-1 min-w-0 h-full p-8 gap-6 max-w-[1440px] w-full mx-auto",
-        testid="workspace-scroll",
-        children,
-      ),
-    ],
+    workspace_children,
   )
 }

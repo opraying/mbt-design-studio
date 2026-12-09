@@ -56,8 +56,17 @@ test "StudioApp mounts, switches presets/tabs/scales/gallery/showcase, saves/pin
   assert_true(host.clipboard_text().contains("studio_design_system"))
   assert_true(host.node_by_testid("studio-toast") is Some(_))
 
-  // Switch tab to Components Gallery and interact with controls + invoice rows
-  root.send(SetTab(Gallery))
+  // Switch export format tabs including previously static ones
+  let shadcn_tab = host.node_by_testid("export-tab-shadcn-css").unwrap()
+  host.click(shadcn_tab)
+  assert_eq(root.model().export_format, "shadcn-css")
+  let mbt_tab = host.node_by_testid("export-tab-mbt").unwrap()
+  host.click(mbt_tab)
+  assert_eq(root.model().export_format, "mbt")
+
+  // Switch tab to Components Gallery via top tab button and interact with controls + invoice rows
+  let gallery_tab = host.node_by_testid("view-tab-gallery").unwrap()
+  host.click(gallery_tab)
   assert_eq(root.model().active_tab, Gallery)
   assert_true(host.node_by_testid("tab-content-gallery") is Some(_))
 
@@ -94,8 +103,9 @@ test "StudioApp mounts, switches presets/tabs/scales/gallery/showcase, saves/pin
   host.click(inv_row)
   assert_eq(root.model().gallery_selected_invoices.get("INV-2042"), Some(true))
 
-  // Switch tab to App Showcase, toggle dashboard & composer & window focus
-  root.send(SetTab(Showcase))
+  // Switch tab to App Showcase via top tab button, toggle dashboard & composer & window focus
+  let showcase_tab = host.node_by_testid("view-tab-showcase").unwrap()
+  host.click(showcase_tab)
   assert_eq(root.model().active_tab, Showcase)
   assert_true(host.node_by_testid("tab-content-showcase") is Some(_))
   let composer = host.node_by_testid("showcase-composer-input").unwrap()
@@ -126,10 +136,21 @@ test "StudioApp mounts, switches presets/tabs/scales/gallery/showcase, saves/pin
   root.send(SetCvdMode("protanopia"))
   assert_eq(root.model().config.cvd_mode, "protanopia")
 
-  root.send(ToggleSection("seeds"))
+  // Header Export & Share jumps back to Scales and reveals toast
+  let hdr_export = host.node_by_testid("header-export-btn").unwrap()
+  host.click(hdr_export)
+  assert_eq(root.model().active_tab, Scales)
+  assert_true(host.node_by_testid("studio-toast") is Some(_))
+
+  // Seeds is open by default (matching Web index.html); verify seed-accent is immediately reachable
   let seed_accent = host.node_by_testid("seed-accent").unwrap()
   host.edit_text(seed_accent, "#ff3366")
   assert_eq(root.model().config.accent.to_hex().to_lower(), "#ff3366")
+  // ToggleSection closes and re-opens seeds cleanly
+  root.send(ToggleSection("seeds"))
+  assert_true(host.node_by_testid("seed-accent") is None)
+  root.send(ToggleSection("seeds"))
+  assert_true(host.node_by_testid("seed-accent") is Some(_))
 
   let contrast_slider = host.node_by_testid("surface-contrast-slider").unwrap()
   host.change_num(contrast_slider, 80.0)

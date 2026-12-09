@@ -1092,49 +1092,46 @@ fn render_export_section(
   m : StudioModel,
   ds : @TailwindTokens.DesignSystemSpec,
 ) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
-  let mbt_code = m.config.to_moonbit_code()
-  let css_code = m.snapshot.to_css_variables()
-  let holt_json = m.snapshot.to_holt_json_str()
-  let bundle_json = m.snapshot.to_json_str()
   let slug = @StudioCore.slugify(m.config.name)
-
-  // Web EXPORTS table: (label, file extension, native export_format id or "" when
-  // the native core has no generator for that format yet).
   let exports : Array[(String, String, String)] = [
     ("Tailwind v4 CSS", "tailwind.css", "css"),
-    ("shadcn OKLCH vars", "shadcn.css", ""),
-    ("Codex Desktop vars", "codex.css", ""),
+    ("shadcn OKLCH vars", "shadcn.css", "shadcn-css"),
+    ("Codex Desktop vars", "codex.css", "codex-css"),
     ("HOLT DesignSystemSpec JSON", "holt.design-system.json", "holt-json"),
     ("HOLT MoonBit", "design_system.mbt", "mbt"),
-    ("DesignSystem JSON", "design-system.json", ""),
-    ("MoonBit ThemeSeed", "theme.mbt", ""),
+    ("DesignSystem JSON", "design-system.json", "ds-json"),
+    ("MoonBit ThemeSeed", "theme.mbt", "theme-mbt"),
     ("Studio config", "studio.json", "bundle-json"),
-    ("Compiled page CSS", "page.css", ""),
+    ("Compiled page CSS", "page.css", "page-css"),
   ]
   let active_format = match m.export_format {
-    "mbt" | "holt-json" | "bundle-json" => m.export_format
+    "shadcn-css"
+    | "codex-css"
+    | "holt-json"
+    | "mbt"
+    | "ds-json"
+    | "theme-mbt"
+    | "bundle-json"
+    | "page-css" => m.export_format
     _ => "css"
   }
-  let (active_label, active_code) = match active_format {
-    "mbt" => ("MoonBit Spec", mbt_code)
-    "holt-json" => ("HOLT DesignSystemSpec JSON", holt_json)
-    "bundle-json" => ("Studio JSON bundle", bundle_json)
-    _ => ("CSS Variables + @theme", css_code)
-  }
-  let mut active_ext = "tailwind.css"
+  let (_active_label, active_ext, active_code) = export_payload(
+    m, active_format,
+  )
   let tab_on = "px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-primary bg-primary text-primary-foreground"
   let tab_off = "px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-border bg-secondary text-secondary-foreground hover:bg-hover"
   let tabs : Array[@Ui.ViewNode[StudioMsg, @Ui.NoEnv]] = []
   for e in exports {
-    let (label, ext, format) = e
-    if format == "" {
-      tabs.push(sc_static_button(label, tab_off))
-    } else if format == active_format {
-      active_ext = ext
-      tabs.push(sc_button(label, tab_on, SetExportFormat(format)))
-    } else {
-      tabs.push(sc_button(label, tab_off, SetExportFormat(format)))
-    }
+    let (label, _ext, format) = e
+    let cls = if format == active_format { tab_on } else { tab_off }
+    tabs.push(
+      sc_button(
+        label,
+        cls,
+        SetExportFormat(format),
+        testid="export-tab-\{format}",
+      ),
+    )
   }
 
   let fn_name_sb = StringBuilder()
@@ -1146,8 +1143,7 @@ fn render_export_section(
   let holt_meta = (if m.config.is_dark { "dark" } else { "light" }) +
     " active · " +
     (if pinned > 0 { "\{pinned} pinned" } else { "solver-driven" }) +
-    " · " +
-    sc_fmt_bytes(holt_json)
+    " · \{m.snapshot.token_count} tokens"
 
   let btn_secondary = "px-3 py-1.5 rounded-lg bg-secondary text-secondary-foreground border border-border text-xs font-semibold hover:bg-hover"
   let btn_primary = "px-3 py-1.5 rounded-lg bg-primary text-primary-foreground border-0 text-xs font-semibold hover:opacity-90"
@@ -1167,10 +1163,15 @@ fn render_export_section(
             sc_button(
               "Copy",
               btn_secondary,
-              CopyText(active_label, active_code),
+              CopyExport(active_format),
               testid="copy-active-export-btn",
             ),
-            sc_static_button("Download", btn_primary),
+            sc_button(
+              "Download",
+              btn_primary,
+              DownloadExport(active_format),
+              testid="download-active-export-btn",
+            ),
           ]),
         ],
       ),
@@ -1220,10 +1221,14 @@ fn render_export_section(
                   sc_button(
                     "Copy JSON",
                     holt_primary,
-                    CopyText("HOLT DesignSystemSpec JSON", holt_json),
+                    CopyExport("holt-json"),
                     testid="copy-holt-json-btn",
                   ),
-                  sc_static_button("Download", holt_secondary),
+                  sc_button(
+                    "Download",
+                    holt_secondary,
+                    DownloadExport("holt-json"),
+                  ),
                 ]),
               ],
             ),
@@ -1239,10 +1244,10 @@ fn render_export_section(
                   sc_button(
                     "Copy MoonBit",
                     holt_primary,
-                    CopyText("MoonBit code", mbt_code),
+                    CopyExport("mbt"),
                     testid="copy-mbt-btn",
                   ),
-                  sc_static_button("Download", holt_secondary),
+                  sc_button("Download", holt_secondary, DownloadExport("mbt")),
                 ]),
               ],
             ),
@@ -1299,8 +1304,18 @@ fn render_export_section(
               ImportThemeJson,
               testid="import-theme-btn",
             ),
-            sc_static_button("Open file…", btn_secondary),
-            sc_static_button("Copy share link", btn_secondary),
+            sc_button(
+              "Open file…",
+              btn_secondary,
+              GalleryShowToast(
+                "Import JSON", "Paste DesignSystemSpec or Studio JSON above and click Import",
+              ),
+            ),
+            sc_button(
+              "Copy share link",
+              btn_secondary,
+              CopyExport("bundle-json"),
+            ),
           ]),
         ],
       ),

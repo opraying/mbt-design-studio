@@ -1473,8 +1473,8 @@ fn render_sidebar(m : StudioModel) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
       ]),
       @UiNative.box(class="flex flex-row flex-wrap gap-1.5", [
         sb_pill(
-          "TailwindSheet: 1125 rules · 91.4 KB", "px-2 py-0.5 rounded-full bg-secondary border border-border",
-          "text-[11px] font-semibold text-secondary-foreground",
+          "TailwindSheet: 1125 rules · 91.4 KB", "px-2 py-0.5 rounded-full bg-accent border border-border",
+          "text-[11px] font-semibold text-text-accent",
         ),
         sb_pill(
           "0 missed", "px-2 py-0.5 rounded-full bg-success-soft border border-success",
@@ -1501,25 +1501,6 @@ fn render_sidebar(m : StudioModel) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
       "w-full px-3 py-2 rounded-lg bg-transparent border border-border-soft hover:bg-hover",
       "text-[11px] font-semibold text-muted-foreground",
       testid="reset-defaults-btn",
-    ),
-    // Native-only control (no Web counterpart): keeps the ~studio-chrome-dark~ toggle reachable.
-    @UiNative.box(
-      class="flex flex-row items-center justify-between gap-2 px-1",
-      [
-        @UiNative.label(
-          "Studio Inspector Dark",
-          class="text-[11px] font-medium text-muted-foreground",
-        ),
-        @UiNative.with_testid(
-          @UiNative.kit_switch(
-            checked=m.studio_dark,
-            label="Studio Chrome Dark",
-            design=ds,
-            on_toggle=ToggleStudioDark,
-          ),
-          "studio-chrome-dark",
-        ),
-      ],
     ),
   ]
   @UiNative.scroll(

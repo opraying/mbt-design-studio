@@ -107,6 +107,8 @@ pub(all) enum StudioMsg {
   JumpToExport
   ToggleSection(String)
   CopyText(String, String)
+  CopyExport(String)
+  DownloadExport(String)
   ClipboardDone(String, String)
   ClearToast
   ToggleChartHue(String)
