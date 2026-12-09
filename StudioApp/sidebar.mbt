@@ -35,23 +35,6 @@ fn sb_fixed(x : Double, digits : Int32) -> String {
 }
 
 ///|
-fn spring_preset_name(
-  springs : Map[String, (Double, Double, Double)],
-) -> String {
-  match springs.get("snappy") {
-    Some((stiff, damp, _)) =>
-      if stiff < 220.0 {
-        "gentle"
-      } else if damp < 22.0 {
-        "bouncy"
-      } else {
-        "snappy"
-      }
-    None => "snappy"
-  }
-}
-
-///|
 /// Web `<button class="...">text</button>`: a pressable box with centered text.
 fn sb_button(
   text : String,
@@ -553,6 +536,39 @@ fn sb_saved_list(m : StudioModel) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
   } else {
     for e in m.saved_themes {
       let active = !m.dirty && e.name == m.config.name
+      // Web `renderSaved()` rename mode: input + confirm + cancel.
+      if m.renaming is Some((rid, draft)) && rid == e.id {
+        rows.push(
+          @UiNative.box(
+            key="saved-\{e.id}",
+            class="flex flex-row items-center gap-1.5 px-2 py-1 rounded-lg border border-primary bg-accent min-w-0",
+            [
+              @UiNative.text_field(
+                value=draft,
+                on_edit=fn(v) { EditRename(v) },
+                on_submit=fn(_v) { CommitRename },
+                class="flex-1 min-w-0 px-1.5 py-0.5 rounded-md bg-control text-foreground border border-border text-xs",
+                testid="rename-input-\{e.id}",
+              ),
+              sb_button(
+                "✓",
+                CommitRename,
+                "w-6 h-6 rounded-md bg-transparent border-0 hover:bg-hover shrink-0",
+                "text-[11px] text-muted-foreground",
+                testid="rename-ok-\{e.id}",
+              ),
+              sb_button(
+                "↺",
+                CancelRename,
+                "w-6 h-6 rounded-md bg-transparent border-0 hover:bg-hover shrink-0",
+                "text-[11px] text-muted-foreground",
+                testid="rename-cancel-\{e.id}",
+              ),
+            ],
+          ),
+        )
+        continue
+      }
       rows.push(
         @UiNative.box(
           key="saved-\{e.id}",
@@ -589,14 +605,12 @@ fn sb_saved_list(m : StudioModel) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
               },
               class="text-[10px] font-mono text-muted-foreground shrink-0",
             ),
-            @UiNative.box(
-              class="w-6 h-6 rounded-md bg-transparent border-0 hover:bg-hover shrink-0 flex flex-row items-center justify-center",
-              [
-                @UiNative.label(
-                  "✎",
-                  class="text-[11px] text-muted-foreground",
-                ),
-              ],
+            sb_button(
+              "✎",
+              StartRename(e.id),
+              "w-6 h-6 rounded-md bg-transparent border-0 hover:bg-hover shrink-0",
+              "text-[11px] text-muted-foreground",
+              testid="rename-saved-\{e.id}",
             ),
             sb_button(
               "✕",
@@ -718,39 +732,39 @@ fn sb_spring_plot(
   // viewBox 300x96 fitted into the 289x96 box (xMidYMid meet).
   let sc = 289.0 / 300.0
   let oy = (96.0 - 96.0 * sc) / 2.0
+  // x in percent of the plot box so the curve follows the rail width.
   let px = fn(i : Int32) -> Double {
-    (12.0 + 276.0 * i.to_double() / (n - 1).to_double()) * sc
+    (12.0 + 276.0 * i.to_double() / (n - 1).to_double()) / 3.0
   }
   let py = fn(v : Double) -> Double {
     oy + (96.0 - 12.0 - 72.0 * (v - lo) / (hi - lo)) * sc
   }
-  let left = sb_fixed(12.0 * sc, 1)
   let nodes : Array[@Ui.ViewNode[StudioMsg, @Ui.NoEnv]] = [
     @UiNative.box(
-      class="absolute left-[\{left}px] right-[\{left}px] top-[\{sb_fixed(py(0.0), 1)}px] h-px bg-foreground opacity-15",
+      class="absolute left-[4%] right-[4%] top-[\{sb_fixed(py(0.0), 1)}px] h-px bg-foreground opacity-15",
       [],
     ),
     @UiNative.box(
-      class="absolute left-[\{left}px] right-[\{left}px] top-[\{sb_fixed(py(1.0), 1)}px] border-t border-dashed border-foreground opacity-40",
+      class="absolute left-[4%] right-[4%] top-[\{sb_fixed(py(1.0), 1)}px] border-t border-dashed border-foreground opacity-40",
       [],
     ),
     @UiNative.label(
       "target",
-      class="absolute right-[\{left}px] top-[\{sb_fixed(py(1.0) - 16.0, 1)}px] text-[10px] text-foreground opacity-60",
+      class="absolute right-[4%] top-[\{sb_fixed(py(1.0) - 16.0, 1)}px] text-[10px] text-foreground opacity-60",
     ),
     @UiNative.label(
       "0ms",
-      class="absolute left-[\{left}px] bottom-0 text-[10px] text-foreground opacity-60",
+      class="absolute left-[4%] bottom-0 text-[10px] text-foreground opacity-60",
     ),
     @UiNative.label(
       "\{settle}ms",
-      class="absolute right-[\{left}px] bottom-0 text-[10px] text-foreground opacity-60",
+      class="absolute right-[4%] bottom-0 text-[10px] text-foreground opacity-60",
     ),
   ]
   for i in 0..<n {
     nodes.push(
       @UiNative.box(
-        class="absolute left-[\{sb_fixed(px(i) - 1.25, 1)}px] top-[\{sb_fixed(py(ys[i]) - 1.25, 1)}px] w-[2.5px] h-[2.5px] rounded-full bg-primary",
+        class="absolute left-[\{sb_fixed(px(i), 2)}%] -ml-[1.25px] top-[\{sb_fixed(py(ys[i]) - 1.25, 1)}px] w-[2.5px] h-[2.5px] rounded-full bg-primary",
         [],
       ),
     )
@@ -1253,7 +1267,7 @@ fn render_sidebar(m : StudioModel) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
   )
 
   // ───────── Motion ─────────
-  let active_spring = spring_preset_name(cfg.springs)
+  let active_spring = active_spring_name(m)
   let (sp_k, sp_d, sp_m) = match cfg.springs.get(active_spring) {
     Some(s) => s
     None => cfg.springs.get("snappy").unwrap_or((320.0, 28.0, 0.9))
@@ -1322,19 +1336,25 @@ fn render_sidebar(m : StudioModel) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
         sb_slider_row(
           "Stiffness",
           sb_num(sp_k),
-          sb_range(sp_k, 20.0, 1000.0, 1.0, ds, "Stiffness"),
+          sb_range(sp_k, 20.0, 1000.0, 1.0, ds, "Stiffness", on_change=fn(v) {
+            SetSpringParam(0, v)
+          }),
           ctl=true,
         ),
         sb_slider_row(
           "Damping",
           sb_num(sp_d),
-          sb_range(sp_d, 1.0, 80.0, 0.5, ds, "Damping"),
+          sb_range(sp_d, 1.0, 80.0, 0.5, ds, "Damping", on_change=fn(v) {
+            SetSpringParam(1, v)
+          }),
           ctl=true,
         ),
         sb_slider_row(
           "Mass",
           sb_num(sp_m),
-          sb_range(sp_m, 0.2, 5.0, 0.1, ds, "Mass"),
+          sb_range(sp_m, 0.2, 5.0, 0.1, ds, "Mass", on_change=fn(v) {
+            SetSpringParam(2, v)
+          }),
           ctl=true,
         ),
       ]),
@@ -1473,7 +1493,12 @@ fn render_sidebar(m : StudioModel) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
       ]),
       @UiNative.box(class="flex flex-row flex-wrap gap-1.5", [
         sb_pill(
-          "TailwindSheet: 1125 rules · 91.4 KB", "px-2 py-0.5 rounded-full bg-accent border border-border",
+          if m.sheet_rules > 0 {
+            "TailwindSheet: \{m.sheet_rules} rules · \{sb_fixed(m.sheet_bytes.to_double() / 1024.0, 1)} KB"
+          } else {
+            "TailwindSheet: compiling…"
+          },
+          "px-2 py-0.5 rounded-full bg-accent border border-border",
           "text-[11px] font-semibold text-text-accent",
         ),
         sb_pill(
@@ -1481,7 +1506,8 @@ fn render_sidebar(m : StudioModel) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
           "text-[11px] font-bold text-foreground",
         ),
         sb_pill(
-          "compute 30.4 ms", "px-2 py-0.5 rounded-full bg-elevated border border-border-soft",
+          "compute \{sb_fixed(m.compute_ms, 1)} ms",
+          "px-2 py-0.5 rounded-full bg-elevated border border-border-soft",
           "text-[11px] font-mono text-muted-foreground",
         ),
       ]),

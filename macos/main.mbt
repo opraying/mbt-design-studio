@@ -103,6 +103,29 @@ fn schedule_automation(
           surface.node_by_testid("tab-content-gallery") is Some(_),
           "failed to switch to gallery tab",
         )
+        // "Open Spring Lab" really scrolls the workspace to the #spring-lab card.
+        let lab_view = surface
+          .view_of(surface.node_by_testid("gallery-spring-lab").unwrap())
+          .unwrap()
+        let lab_top = fn() {
+          let r = lab_view.convert_rect_to_view(lab_view.bounds())
+          r.origin.y + r.size.height
+        }
+        assert_cond(lab_top() < 0.0, "spring lab should start below the fold")
+        assert_cond(
+          surface.click_testid("gallery-open-spring-lab"),
+          "failed to click gallery-open-spring-lab",
+        )
+        // Window coordinates (y up): the card top now sits just under the
+        // top edge (scroll-margin 16).
+        assert_cond(
+          lab_top() > 600.0,
+          "Open Spring Lab did not scroll the spring lab into view",
+        )
+        assert_cond(
+          root.model().sheet_rules > 0,
+          "live TailwindSheet stats were not published",
+        )
         assert_cond(
           surface.click_testid("gallery-primary-btn"),
           "failed to click gallery-primary-btn",
@@ -265,6 +288,7 @@ fn main {
     chromeless=true,
   )
   let hub = @UiNative.DeviceHub::new()
+  @StudioApp.set_studio_clock(now_ms)
   let (surface, root) = @UiAppKit.mount_window(
     window,
     @StudioApp.studio_app_with(hub, preset_id~, tab~, showcase_screen~),
@@ -297,6 +321,17 @@ fn main {
   }
 
   let timers : Array[@Foundation.NSTimer] = []
+  // Live "TailwindSheet: N rules · X KB": compile the class lists that are
+  // actually mounted, now and whenever they (or the theme) change.
+  let sheet_probe = SheetProbe::new()
+  sheet_probe.publish(root)
+  timers.push(
+    @Foundation.NSTimer::scheduled_timer_with_time_interval_repeats(
+      0.75,
+      true,
+      block=fn(_t) { sheet_probe.publish(root) },
+    ),
+  )
   if smoke || screenshot_path is Some(_) {
     schedule_automation(
       app, surface, root, smoke, screenshot_path, scroll_y, sidebar_scroll_y, timers,
@@ -307,4 +342,59 @@ fn main {
   ignore(app_del)
   ignore(menu_subs)
   ignore(timers)
+}
+
+///|
+fn now_ms() -> Double {
+  @QuartzCore.ca_current_media_time() * 1000.0
+}
+
+///|
+/// Native counterpart of the Web dogfood pass: every class list of the mounted
+/// tree goes through a real TailwindSheet; the rule count, CSS size and compile
+/// time feed the sidebar pill and the KPI card.
+priv struct SheetProbe {
+  mut lists : Int32
+  mut chars : Int32
+  mut snapshot : @StudioCore.StudioSnapshot?
+}
+
+///|
+fn SheetProbe::new() -> SheetProbe {
+  { lists: -1, chars: -1, snapshot: None, }
+}
+
+///|
+fn SheetProbe::publish(
+  self : SheetProbe,
+  root : @UiNativeReconciler.MountedNativeRoot[
+    Int32,
+    @StudioApp.StudioModel,
+    @StudioApp.StudioMsg,
+  ],
+) -> Unit {
+  let model = root.model()
+  let lists = root.class_lists()
+  let mut chars = 0
+  for c in lists {
+    chars += c.length()
+  }
+  let same_theme = match self.snapshot {
+    Some(prev) => physical_equal(prev, model.snapshot)
+    None => false
+  }
+  if same_theme && lists.length() == self.lists && chars == self.chars {
+    return
+  }
+  self.lists = lists.length()
+  self.chars = chars
+  self.snapshot = Some(model.snapshot)
+  let t0 = now_ms()
+  let sheet = @Tailwind.TailwindSheet::new(design=model.snapshot.design)
+  for c in lists {
+    sheet.add_classes(c)
+  }
+  let css = sheet.to_css()
+  let ms = now_ms() - t0
+  root.send(@StudioApp.SetSheetStats(sheet.rule_count(), css.length(), ms))
 }

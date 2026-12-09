@@ -22,11 +22,52 @@ fn main {
     }
   }
   let hub = @UiNative.DeviceHub::new()
-  let (_surface, _root) = @UiNativeDom.mount(
+  @StudioApp.set_studio_clock(js_now)
+  let (_surface, root) = @UiNativeDom.mount(
     doc,
     container,
     @StudioApp.studio_app(hub),
     (),
     device_hub=hub,
   )
+  // Live "TailwindSheet: N rules · X KB": compile the mounted class lists, now
+  // and whenever they (or the theme) change.
+  let seen_lists = Ref(-1)
+  let seen_chars = Ref(-1)
+  let seen_snap = [root.model().snapshot]
+  let publish = fn() {
+    let model = root.model()
+    let lists = root.class_lists()
+    let mut chars = 0
+    for c in lists {
+      chars += c.length()
+    }
+    if lists.length() == seen_lists.val &&
+      chars == seen_chars.val &&
+      physical_equal(model.snapshot, seen_snap[0]) {
+      return
+    }
+    seen_lists.val = lists.length()
+    seen_chars.val = chars
+    seen_snap[0] = model.snapshot
+    let t0 = js_now()
+    let sheet = @Tailwind.TailwindSheet::new(design=model.snapshot.design)
+    for c in lists {
+      sheet.add_classes(c)
+    }
+    let css = sheet.to_css()
+    root.send(
+      @StudioApp.SetSheetStats(sheet.rule_count(), css.length(), js_now() - t0),
+    )
+  }
+  publish()
+  js_set_interval(publish, 750)
 }
+
+///|
+extern "js" fn js_now() -> Double =
+  #|() => performance.now()
+
+///|
+extern "js" fn js_set_interval(f : () -> Unit, ms : Int32) -> Unit =
+  #|(f, ms) => { setInterval(f, ms); }

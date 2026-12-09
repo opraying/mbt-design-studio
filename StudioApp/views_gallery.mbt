@@ -21,6 +21,34 @@ fn hero_display_title(preset_id : String, fallback : String) -> String {
 let gal_section_cls : String = "p-6 rounded-(--radius-card) bg-card text-card-foreground border border-border shadow-(--shadow-card) flex flex-col gap-5 min-w-0"
 
 ///|
+/// Web: `enabled:hover:[translate:var(--lift-x)_var(--lift-y)]
+/// enabled:active:[translate:var(--press-x)_var(--press-y)]
+/// enabled:active:[scale:var(--press-scale)]`. The four offsets are theme
+/// *numbers* (emitted to CSS, but not reachable through `resolve_var`), so the
+/// native tree gets them as literals for the design being rendered.
+let gal_press_fx : Ref[String] = Ref("")
+
+///|
+fn sync_press_fx(design : @TailwindTokens.DesignSystemSpec) -> Unit {
+  let n = design.tokens.numbers
+  let px = fn(k : String) { "\{n.get(k).unwrap_or(0.0)}px" }
+  let scale = design.resolve_var("--press-scale").unwrap_or("1")
+  let out = StringBuilder()
+  if n.get("lift-x").unwrap_or(0.0) != 0.0 ||
+    n.get("lift-y").unwrap_or(0.0) != 0.0 {
+    out.write_string(" hover:[translate:\{px("lift-x")}_\{px("lift-y")}]")
+  }
+  if n.get("press-x").unwrap_or(0.0) != 0.0 ||
+    n.get("press-y").unwrap_or(0.0) != 0.0 {
+    out.write_string(" active:[translate:\{px("press-x")}_\{px("press-y")}]")
+  }
+  if scale != "1" {
+    out.write_string(" active:[scale:\{scale}]")
+  }
+  gal_press_fx.val = out.to_string()
+}
+
+///|
 let gal_eyebrow_cls : String = "text-xs font-semibold uppercase tracking-widest text-text-accent"
 
 ///|
@@ -226,7 +254,8 @@ fn gal_btn(
         "text-primary-foreground",
       )
   }
-  let state = if disabled { " opacity-50" } else { "" }
+  // Web: `enabled:hover:[translate:…] enabled:active:[translate:…] enabled:active:[scale:…]`.
+  let state = if disabled { " opacity-50" } else { gal_press_fx.val }
   let label_cls = "\{text_size} \{fg} \{gal_label_fx}"
   let children : Array[@Ui.ViewNode[StudioMsg, @Ui.NoEnv]] = [
     gal_t(text, label_cls),
@@ -510,12 +539,12 @@ fn gal_hero(
           ),
           if f.adjusted {
             @UiNative.box(
-              class="self-start px-1.5 py-0.5 rounded-full bg-success-soft border border-success",
+              class="self-start w-max px-1.5 py-0.5 rounded-full bg-success-soft border border-success",
               [gal_t(tag, "text-[10px] font-semibold whitespace-nowrap")],
             )
           } else {
             @UiNative.box(
-              class="self-start px-1.5 py-0.5 rounded-full bg-card border border-border",
+              class="self-start w-max px-1.5 py-0.5 rounded-full bg-card border border-border",
               [
                 gal_t(
                   tag, "text-[10px] font-semibold text-muted-foreground whitespace-nowrap",
@@ -555,9 +584,8 @@ fn gal_hero(
           gal_btn(
             "Open Spring Lab",
             tone="secondary",
-            on_press=GalleryShowToast(
-              "Spring Lab", "Interactive durations & spring curves live below",
-            ),
+            on_press=OpenSpringLab,
+            testid="gallery-open-spring-lab",
           ),
         ]),
       ]),
@@ -1396,183 +1424,191 @@ fn gal_motion(
   }
 
   let panel = "p-4 rounded-(--radius-panel) bg-panel border border-border-soft flex flex-col"
-  @UiNative.box(class=gal_section_cls, testid="gallery-spring-lab", [
-    gal_head(
-      "Motion",
-      "Motion & Spring Lab",
-      [
-        (
-          "Durations and springs are tokens too. Springs are simulated in closed form by MoonBit and compiled into ",
-          d,
-        ),
-        ("ease-spring-* ", c),
-        ("utilities as CSS ", d),
-        ("linear() ", c),
-        (
-          "easings — tune stiffness, damping, and mass in the Motion panel and everything on this page follows.",
-          d,
-        ),
-      ],
-      [
-        gal_chip(
-          "\{spring_names.length()} springs · \{dur("fast", 150.0)}/\{dur("normal", 250.0)}/\{dur("slow", 400.0)}ms",
-        ),
-      ],
-    ),
-    @UiNative.box(class="grid grid-cols-1 xl:grid-cols-12 gap-6", [
-      @UiNative.box(class="xl:col-span-4 flex flex-col gap-4 min-w-0", [
-        @UiNative.box(
-          class="flex flex-row items-center justify-between gap-2",
-          [
-            gal_t("Durations", gal_caption_cls),
-            gal_btn(
-              "▶ Play",
-              tone="secondary",
-              size="sm",
-              on_press=GalleryShowToast(
-                "Durations", "Previewing fast / normal / slow motion tracks",
+  @UiNative.box(
+    class=gal_section_cls,
+    testid="gallery-spring-lab",
+    ref_=spring_lab_ref,
+    [
+      gal_head(
+        "Motion",
+        "Motion & Spring Lab",
+        [
+          (
+            "Durations and springs are tokens too. Springs are simulated in closed form by MoonBit and compiled into ",
+            d,
+          ),
+          ("ease-spring-* ", c),
+          ("utilities as CSS ", d),
+          ("linear() ", c),
+          (
+            "easings — tune stiffness, damping, and mass in the Motion panel and everything on this page follows.",
+            d,
+          ),
+        ],
+        [
+          gal_chip(
+            "\{spring_names.length()} springs · \{dur("fast", 150.0)}/\{dur("normal", 250.0)}/\{dur("slow", 400.0)}ms",
+          ),
+        ],
+      ),
+      @UiNative.box(class="grid grid-cols-1 xl:grid-cols-12 gap-6", [
+        @UiNative.box(class="xl:col-span-4 flex flex-col gap-4 min-w-0", [
+          @UiNative.box(
+            class="flex flex-row items-center justify-between gap-2",
+            [
+              gal_t("Durations", gal_caption_cls),
+              gal_btn(
+                "▶ Play",
+                tone="secondary",
+                size="sm",
+                on_press=GalleryShowToast(
+                  "Durations", "Previewing fast / normal / slow motion tracks",
+                ),
               ),
-            ),
-          ],
-        ),
-        @UiNative.box(class="flex flex-col gap-4", [
-          track("duration-fast", dur("fast", 150.0) + "ms"),
-          track("duration-normal", dur("normal", 250.0) + "ms"),
-          track("duration-slow", dur("slow", 400.0) + "ms"),
-        ]),
-        @UiNative.box(class=panel + " gap-3", [
-          gal_t("Where they are used", gal_caption_cls),
-          @UiNative.box(class="flex flex-col gap-2", [
-            usage("Hover & focus tints", "duration-fast"),
-            usage("Switch track, scrim fades", "duration-normal"),
-            usage("Accordion, progress", "duration-slow"),
-            usage("Press feedback, tabs, popovers", "spring snappy"),
-            usage("Switch thumb, dialog, toast", "spring bouncy"),
+            ],
+          ),
+          @UiNative.box(class="flex flex-col gap-4", [
+            track("duration-fast", dur("fast", 150.0) + "ms"),
+            track("duration-normal", dur("normal", 250.0) + "ms"),
+            track("duration-slow", dur("slow", 400.0) + "ms"),
+          ]),
+          @UiNative.box(class=panel + " gap-3", [
+            gal_t("Where they are used", gal_caption_cls),
+            @UiNative.box(class="flex flex-col gap-2", [
+              usage("Hover & focus tints", "duration-fast"),
+              usage("Switch track, scrim fades", "duration-normal"),
+              usage("Accordion, progress", "duration-slow"),
+              usage("Press feedback, tabs, popovers", "spring snappy"),
+              usage("Switch thumb, dialog, toast", "spring bouncy"),
+            ]),
           ]),
         ]),
-      ]),
-      @UiNative.box(class="xl:col-span-8 flex flex-col gap-4 min-w-0", [
-        @UiNative.box(
-          class="flex flex-row flex-wrap items-center justify-between gap-3",
-          [
-            @UiNative.box(class="flex flex-row flex-wrap gap-1.5", chips),
-            @UiNative.box(class="flex flex-row flex-wrap items-center gap-2", [
-              stat("stiffness " + gal_num(stiffness)),
-              stat("damping " + gal_num(damping)),
-              stat("mass " + gal_num(mass)),
-              stat("ζ " + gal_fixed(ratio, 2)),
+        @UiNative.box(class="xl:col-span-8 flex flex-col gap-4 min-w-0", [
+          @UiNative.box(
+            class="flex flex-row flex-wrap items-center justify-between gap-3",
+            [
+              @UiNative.box(class="flex flex-row flex-wrap gap-1.5", chips),
+              @UiNative.box(
+                class="flex flex-row flex-wrap items-center gap-2",
+                [
+                  stat("stiffness " + gal_num(stiffness)),
+                  stat("damping " + gal_num(damping)),
+                  stat("mass " + gal_num(mass)),
+                  stat("ζ " + gal_fixed(ratio, 2)),
+                ],
+              ),
+            ],
+          ),
+          @UiNative.box(class="grid grid-cols-1 lg:grid-cols-2 gap-4", [
+            @UiNative.box(class=panel + " gap-2 min-w-0", [
+              @UiNative.box(
+                class="flex flex-row items-center justify-between gap-2",
+                [
+                  gal_t("Step response", gal_caption_cls),
+                  gal_t(
+                    "settles in \{settle_ms}ms",
+                    "text-xs font-mono text-muted-foreground",
+                  ),
+                ],
+              ),
+              @UiNative.box(
+                class="relative w-full aspect-[480/220] text-foreground",
+                curve,
+              ),
             ]),
-          ],
-        ),
-        @UiNative.box(class="grid grid-cols-1 lg:grid-cols-2 gap-4", [
-          @UiNative.box(class=panel + " gap-2 min-w-0", [
-            @UiNative.box(
-              class="flex flex-row items-center justify-between gap-2",
-              [
-                gal_t("Step response", gal_caption_cls),
-                gal_t(
-                  "settles in \{settle_ms}ms",
-                  "text-xs font-mono text-muted-foreground",
-                ),
-              ],
-            ),
-            @UiNative.box(
-              class="relative w-full aspect-[480/220] text-foreground",
-              curve,
-            ),
+            @UiNative.box(class=panel + " gap-3 min-w-0", [
+              @UiNative.box(
+                class="flex flex-row items-center justify-between gap-2",
+                [
+                  gal_t("Drag & release", gal_caption_cls),
+                  gal_t("v 0 px/s", "text-xs font-mono text-muted-foreground"),
+                ],
+              ),
+              @UiNative.box(
+                class="relative h-48 rounded-(--radius-panel) bg-canvas border border-border-soft overflow-hidden",
+                [
+                  @UiNative.box(
+                    class="absolute inset-0 flex flex-row items-center justify-center",
+                    [
+                      @UiNative.box(
+                        class="w-16 h-16 rounded-full border border-dashed border-border",
+                        [],
+                      ),
+                    ],
+                  ),
+                  @UiNative.box(
+                    class="absolute left-1/2 top-0 bottom-0 w-px bg-border-soft",
+                    [],
+                  ),
+                  @UiNative.box(
+                    class="absolute top-1/2 left-0 right-0 h-px bg-border-soft",
+                    [],
+                  ),
+                  @UiNative.box(
+                    class="absolute left-1/2 top-1/2 -ml-7 -mt-7 w-14 h-14 rounded-full bg-primary text-primary-foreground border-0 shadow-lg flex flex-row items-center justify-center",
+                    [gal_t("◐", "text-lg font-bold text-primary-foreground")],
+                  ),
+                ],
+              ),
+              gal_p(
+                "Throw the puck: it returns under the selected spring with the velocity you gave it (real-time integrator, interruptible).",
+                "text-xs text-muted-foreground",
+              ),
+            ]),
           ]),
           @UiNative.box(class=panel + " gap-3 min-w-0", [
             @UiNative.box(
               class="flex flex-row items-center justify-between gap-2",
               [
-                gal_t("Drag & release", gal_caption_cls),
-                gal_t("v 0 px/s", "text-xs font-mono text-muted-foreground"),
+                gal_t("Compiled CSS transition", gal_caption_cls),
+                @UiNative.box(class="flex flex-row items-center gap-2", [
+                  gal_t(
+                    "transition-transform ease-spring-" + active,
+                    "text-xs font-mono text-muted-foreground",
+                  ),
+                  gal_btn("Toggle", size="sm", on_press=GalleryToggleMotion),
+                ]),
               ],
             ),
             @UiNative.box(
-              class="relative h-48 rounded-(--radius-panel) bg-canvas border border-border-soft overflow-hidden",
+              class="grid grid-cols-1 sm:grid-cols-12 gap-4 items-center",
               [
                 @UiNative.box(
-                  class="absolute inset-0 flex flex-row items-center justify-center",
+                  class="sm:col-span-7 relative h-14 rounded-full bg-canvas border border-border-soft",
                   [
                     @UiNative.box(
-                      class="w-16 h-16 rounded-full border border-dashed border-border",
+                      class="absolute top-1.5 left-1.5 w-11 h-11 rounded-full bg-primary shadow-md",
                       [],
                     ),
                   ],
                 ),
                 @UiNative.box(
-                  class="absolute left-1/2 top-0 bottom-0 w-px bg-border-soft",
-                  [],
+                  class="sm:col-span-2 h-14 flex flex-row items-center justify-center",
+                  [
+                    @UiNative.box(
+                      class="w-full h-12 rounded-(--radius-panel) bg-primary text-primary-foreground flex flex-row items-center justify-center shadow-sm",
+                      [
+                        gal_t(
+                          "scale", "text-xs font-semibold text-primary-foreground",
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
                 @UiNative.box(
-                  class="absolute top-1/2 left-0 right-0 h-px bg-border-soft",
-                  [],
-                ),
-                @UiNative.box(
-                  class="absolute left-1/2 top-1/2 -ml-7 -mt-7 w-14 h-14 rounded-full bg-primary text-primary-foreground border-0 shadow-lg flex flex-row items-center justify-center",
-                  [gal_t("◐", "text-lg font-bold text-primary-foreground")],
+                  class="sm:col-span-3 h-14 rounded-(--radius-panel) bg-canvas border border-border-soft flex flex-row items-center justify-center gap-2",
+                  [
+                    gal_t("↻", "inline-block text-base font-semibold"),
+                    gal_t("rotate", "text-xs font-semibold"),
+                  ],
                 ),
               ],
             ),
-            gal_p(
-              "Throw the puck: it returns under the selected spring with the velocity you gave it (real-time integrator, interruptible).",
-              "text-xs text-muted-foreground",
-            ),
           ]),
         ]),
-        @UiNative.box(class=panel + " gap-3 min-w-0", [
-          @UiNative.box(
-            class="flex flex-row items-center justify-between gap-2",
-            [
-              gal_t("Compiled CSS transition", gal_caption_cls),
-              @UiNative.box(class="flex flex-row items-center gap-2", [
-                gal_t(
-                  "transition-transform ease-spring-" + active,
-                  "text-xs font-mono text-muted-foreground",
-                ),
-                gal_btn("Toggle", size="sm", on_press=GalleryToggleMotion),
-              ]),
-            ],
-          ),
-          @UiNative.box(
-            class="grid grid-cols-1 sm:grid-cols-12 gap-4 items-center",
-            [
-              @UiNative.box(
-                class="sm:col-span-7 relative h-14 rounded-full bg-canvas border border-border-soft",
-                [
-                  @UiNative.box(
-                    class="absolute top-1.5 left-1.5 w-11 h-11 rounded-full bg-primary shadow-md",
-                    [],
-                  ),
-                ],
-              ),
-              @UiNative.box(
-                class="sm:col-span-2 h-14 flex flex-row items-center justify-center",
-                [
-                  @UiNative.box(
-                    class="w-full h-12 rounded-(--radius-panel) bg-primary text-primary-foreground flex flex-row items-center justify-center shadow-sm",
-                    [
-                      gal_t(
-                        "scale", "text-xs font-semibold text-primary-foreground",
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-              @UiNative.box(
-                class="sm:col-span-3 h-14 rounded-(--radius-panel) bg-canvas border border-border-soft flex flex-row items-center justify-center gap-2",
-                [
-                  gal_t("↻", "inline-block text-base font-semibold"),
-                  gal_t("rotate", "text-xs font-semibold"),
-                ],
-              ),
-            ],
-          ),
-        ]),
       ]),
-    ]),
-  ])
+    ],
+  )
 }
 
 ///|

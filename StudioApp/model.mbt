@@ -70,6 +70,19 @@ pub(all) struct StudioModel {
   /// time it changes. `0` = never requested.
   export_jump : Int32
   studio_dark : Bool
+  /// Spring the Motion sliders edit (Web `ui.spring`).
+  active_spring : String
+  /// Saved theme being renamed inline: `(id, draft name)`.
+  renaming : (String, String)?
+  /// Window width in points (drives chart scale, like the Web SVG viewBox fit).
+  viewport_w : Double
+  /// Wall time of the last `compute_snapshot` (0 when the host gave no clock).
+  compute_ms : Double
+  /// Live `TailwindSheet` over the mounted class lists: rule count, CSS bytes
+  /// and compile time. `sheet_rules == 0` = not measured yet.
+  sheet_rules : Int32
+  sheet_bytes : Int32
+  sheet_ms : Double
 }
 
 ///|
@@ -104,6 +117,14 @@ pub(all) enum StudioMsg {
   SetTypeLeading(Double)
   SetDuration(String, Double)
   SetSpringPreset(String)
+  SetSpringParam(Int32, Double)
+  StartRename(String)
+  EditRename(String)
+  CommitRename
+  CancelRename
+  ViewportResized(Double)
+  SetSheetStats(Int32, Int32, Double)
+  OpenSpringLab
   SetCvdMode(String)
   SetCvdSeverity(Double)
   SetTab(StudioTab)
@@ -168,10 +189,44 @@ fn StudioModel::with_config(
   preset_id~ : String = self.active_preset_id,
   dirty~ : Bool = true,
 ) -> StudioModel {
+  let t0 = (studio_clock.val)()
   let snapshot = @StudioCore.compute_snapshot(cfg)
+  let compute_ms = (studio_clock.val)() - t0
   hub.set_scoped_design("preview", snapshot.design, dark=cfg.is_dark)
   hub.set_scoped_design("chrome", snapshot.chrome_design, dark=cfg.is_dark)
-  { ..self, config: cfg, snapshot, active_preset_id: preset_id, dirty, }
+  {
+    ..self,
+    config: cfg,
+    snapshot,
+    active_preset_id: preset_id,
+    dirty,
+    compute_ms,
+  }
+}
+
+///|
+/// Millisecond clock supplied by the host (`set_studio_clock`); the default
+/// reports 0 so the package stays free of platform time APIs.
+let studio_clock : Ref[() -> Double] = Ref(fn() { 0.0 })
+
+///|
+/// Install a monotonic millisecond clock used to time `compute_snapshot`.
+pub fn set_studio_clock(now_ms : () -> Double) -> Unit {
+  studio_clock.val = now_ms
+}
+
+///|
+/// `scroll_into_view` target: the Gallery "Motion & Spring Lab" card (Web `#spring-lab`).
+let spring_lab_ref : @Ui.ElemRef[Unit] = @Ui.elem_ref("spring-lab")
+
+///|
+/// Spring edited by the Motion sliders: the selected one when the config has it.
+fn active_spring_name(m : StudioModel) -> String {
+  if m.config.springs.contains(m.active_spring) {
+    m.active_spring
+  } else {
+    "snappy"
+  }
 }
 
 ///|
@@ -251,7 +306,9 @@ pub fn studio_app_with(
       let cfg = @StudioCore.find_preset_config(preset_id).unwrap_or_else(fn() {
         @StudioCore.default_config()
       })
+      let t0 = (studio_clock.val)()
       let snapshot = @StudioCore.compute_snapshot(cfg)
+      let compute_ms = (studio_clock.val)() - t0
       hub.set_design_system(snapshot.chrome_design)
       hub.set_scoped_design("preview", snapshot.design, dark=cfg.is_dark)
       hub.set_scoped_design("chrome", snapshot.chrome_design, dark=cfg.is_dark)
@@ -313,6 +370,13 @@ pub fn studio_app_with(
         toast_text: "",
         export_jump: 0,
         studio_dark: false,
+        active_spring: "snappy",
+        renaming: None,
+        viewport_w: hub.state().dimensions.width,
+        compute_ms,
+        sheet_rules: 0,
+        sheet_bytes: 0,
+        sheet_ms: 0.0,
       })
     },
     update=fn(ctx, msg) {
@@ -576,17 +640,82 @@ pub fn studio_app_with(
           next[key] = ms.max(40.0).min(1000.0)
           ctx.set(m.with_config({ ..m.config, durations: next, }, hub))
         }
-        SetSpringPreset(kind) => {
-          let next = m.config.springs.copy()
-          let (stiff, damp, mass) = match kind {
-            "gentle" => (180.0, 26.0, 1.0)
-            "bouncy" => (420.0, 18.0, 0.9)
-            _ => (320.0, 28.0, 0.9)
+        // Web: the chips pick which spring the sliders edit (`ui.spring`).
+        SetSpringPreset(kind) => ctx.set({ ..m, active_spring: kind, })
+        SetSpringParam(idx, v) => {
+          let key = active_spring_name(m)
+          let (k0, d0, m0) = m.config.springs
+            .get(key)
+            .unwrap_or((320.0, 28.0, 0.9))
+          let tuned = match idx {
+            0 => (v.max(20.0).min(3000.0), d0, m0)
+            1 => (k0, v.max(1.0).min(120.0), m0)
+            _ => (k0, d0, v.max(0.2).min(5.0))
           }
-          next["snappy"] = (stiff, damp, mass)
-          next["default"] = (stiff, damp, mass)
+          let next = m.config.springs.copy()
+          next[key] = tuned
           ctx.set(m.with_config({ ..m.config, springs: next, }, hub))
         }
+        StartRename(id) => {
+          let mut name = ""
+          for e in m.saved_themes {
+            if e.id == id {
+              name = e.name
+            }
+          }
+          ctx.set({ ..m, renaming: Some((id, name)), })
+        }
+        EditRename(text) =>
+          match m.renaming {
+            Some((id, _)) => ctx.set({ ..m, renaming: Some((id, text)), })
+            None => ctx.set(m)
+          }
+        CancelRename => ctx.set({ ..m, renaming: None, })
+        CommitRename =>
+          match m.renaming {
+            Some((id, draft)) => {
+              let name = draft.trim().to_owned()
+              if name.is_empty() {
+                ctx.set({ ..m, renaming: None, })
+              } else {
+                let mut was_active = false
+                let next = m.saved_themes.map(fn(e) {
+                  if e.id == id {
+                    was_active = !m.dirty && e.name == m.config.name
+                    { id: e.id, name, config: { ..e.config, name, }, }
+                  } else {
+                    e
+                  }
+                })
+                let base = if was_active {
+                  m.with_config({ ..m.config, name, }, hub, dirty=false)
+                } else {
+                  m
+                }
+                ctx.set({
+                  ..base,
+                  saved_themes: next,
+                  renaming: None,
+                  toast_title: "Library",
+                  toast_text: "Renamed to \"\{name}\"",
+                })
+              }
+            }
+            None => ctx.set(m)
+          }
+        ViewportResized(w) => {
+          // Only the chart scale depends on it; skip no-op re-renders.
+          let snapped = (w / 4.0).round() * 4.0
+          if snapped == m.viewport_w {
+            ctx.set(m)
+          } else {
+            ctx.set({ ..m, viewport_w: snapped, })
+          }
+        }
+        SetSheetStats(rules, bytes, ms) =>
+          ctx.set({ ..m, sheet_rules: rules, sheet_bytes: bytes, sheet_ms: ms, })
+        OpenSpringLab =>
+          ctx.run_one(@UiNative.scroll_into_view(spring_lab_ref, margin=16.0))
         SetCvdMode(cvd_mode) =>
           ctx.set(m.with_config({ ..m.config, cvd_mode, }, hub))
         SetCvdSeverity(sev) =>
@@ -783,6 +912,9 @@ pub fn studio_app_with(
           }
         }
       }
+    },
+    subscriptions=fn(_m, _props) {
+      [hub.dimensions_sub(fn(d) { ViewportResized(d.width) }, key="viewport")]
     },
     view=fn(_ctx, m) {
       // Rail and shell share the "chrome" scope (theme colours, stock shape);

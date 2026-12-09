@@ -158,3 +158,121 @@ test "StudioApp mounts, switches presets/tabs/scales/gallery/showcase, saves/pin
 
   root.dispose()
 }
+
+///|
+test "Motion sliders edit the selected spring; saved themes rename inline; live stats and viewport reach the view" {
+  let hub = @UiNative.DeviceHub::new()
+  let clock : Ref[Double] = Ref(0.0)
+  @StudioApp.set_studio_clock(fn() {
+    clock.val += 2.5
+    clock.val
+  })
+  let comp = @StudioApp.studio_app(hub)
+  let host = @UiNativeTesting.MockNativeHost::new()
+  let root = @UiNativeReconciler.mount_root(
+    host.host_ops(),
+    comp,
+    (),
+    device=hub,
+  )
+  // compute_snapshot is timed with the host clock.
+  assert_eq(root.model().compute_ms, 2.5)
+
+  // Springs: chips select, sliders tune only that spring.
+  let snappy0 = root.model().config.springs.get("snappy").unwrap()
+  let bouncy0 = root.model().config.springs.get("bouncy").unwrap()
+  root.send(SetSpringPreset("bouncy"))
+  assert_eq(root.model().active_spring, "bouncy")
+  assert_eq(root.model().config.springs.get("bouncy").unwrap(), bouncy0)
+  root.send(SetSpringParam(0, 500.0))
+  root.send(SetSpringParam(1, 12.5))
+  root.send(SetSpringParam(2, 1.5))
+  assert_eq(
+    root.model().config.springs.get("bouncy").unwrap(),
+    (500.0, 12.5, 1.5),
+  )
+  assert_eq(root.model().config.springs.get("snappy").unwrap(), snappy0)
+  assert_true(root.model().dirty)
+
+  // Saved themes: ✎ opens an inline editor, ✓ commits, ↺ cancels.
+  root.send(SaveTheme)
+  let id = root.model().saved_themes[0].id
+  let old_name = root.model().saved_themes[0].name
+  host.click(host.node_by_testid("rename-saved-\{id}").unwrap())
+  assert_eq(root.model().renaming, Some((id, old_name)))
+  let input = host.node_by_testid("rename-input-\{id}").unwrap()
+  host.edit_text(input, "  Night Shift  ")
+  host.click(host.node_by_testid("rename-ok-\{id}").unwrap())
+  assert_eq(root.model().renaming, None)
+  assert_eq(root.model().saved_themes[0].name, "Night Shift")
+  assert_eq(root.model().saved_themes[0].config.name, "Night Shift")
+  // It was the active, clean theme: the working copy follows the rename.
+  assert_eq(root.model().config.name, "Night Shift")
+  host.click(host.node_by_testid("rename-saved-\{id}").unwrap())
+  root.send(EditRename("discarded"))
+  host.click(host.node_by_testid("rename-cancel-\{id}").unwrap())
+  assert_eq(root.model().saved_themes[0].name, "Night Shift")
+
+  // Live sheet stats replace the placeholder pill.
+  root.send(SetSheetStats(918, 44340, 4.2))
+  assert_eq(root.model().sheet_rules, 918)
+
+  // Window width drives the chart scale (snapped to 4pt).
+  hub.set_dimensions({ width: 1601.0, height: 900.0, scale: 2.0, })
+  assert_eq(root.model().viewport_w, 1600.0)
+  @StudioApp.set_studio_clock(fn() { 0.0 })
+  root.dispose()
+}
+
+///|
+test "Signature Style pointer feedback: lift / press offsets and press scale reach button visuals" {
+  let probe = fn(preset_id : String) {
+    let hub = @UiNative.DeviceHub::new()
+    let comp = @StudioApp.studio_app_with(hub, preset_id~, tab=Gallery)
+    let host = @UiNativeTesting.MockNativeHost::new()
+    let root = @UiNativeReconciler.mount_root(
+      host.host_ops(),
+      comp,
+      (),
+      device=hub,
+    )
+    let btn = host.node_by_testid("gallery-primary-btn").unwrap()
+    let idle = host.visuals_of(btn).unwrap().view.transform
+    host.hover(btn, true)
+    let hover = host.visuals_of(btn).unwrap().view.transform
+    host.press_in(btn)
+    let active = host.visuals_of(btn).unwrap().view.transform
+    let design = root.model().snapshot.design
+    root.dispose()
+    (idle, hover, active, design)
+  }
+  // Tokyo 90s (pixel): hover lifts up-left 2px, press travels the edge depth.
+  let (idle, hover, active, design) = probe("vaporwave-pixel")
+  assert_true(idle.is_identity())
+  assert_eq((hover.tx, hover.ty), (-2.0, -2.0))
+  let depth = design.tokens.numbers.get("press-y").unwrap()
+  assert_true(depth > 0.0)
+  assert_eq((active.tx, active.ty, active.sx), (depth, depth, 1.0))
+  assert_eq(design.resolve_var("--label-case"), Some("uppercase"))
+  assert_eq(design.resolve_var("--surface-backdrop"), Some("none"))
+  // Cartridge (tactile): lift -2px, press down by the edge depth.
+  let (_, hover, active, _) = probe("joyful-tactile")
+  assert_eq((hover.tx, hover.ty), (0.0, -2.0))
+  assert_true(active.ty > 0.0 && active.tx == 0.0)
+  // Apple HIG (glass): answers in place with a press scale.
+  let (_, hover, active, design) = probe("cupertino-glass")
+  assert_true(hover.is_identity())
+  assert_eq((active.sx, active.sy), (0.97, 0.97))
+  assert_eq(
+    design.resolve_var("--surface-backdrop"),
+    Some("blur(28px) saturate(180%)"),
+  )
+  // WinUI 3 (mica): state layers only.
+  let (_, hover, active, design) = probe("fluent-mica")
+  assert_true(hover.is_identity() && active.is_identity())
+  assert_eq(
+    design.resolve_var("--surface-backdrop"),
+    Some("blur(30px) saturate(125%)"),
+  )
+  assert_eq(design.resolve_var("--label-weight"), Some("400"))
+}

@@ -363,8 +363,11 @@ fn render_ramp_chart(
   hues : Array[@StudioCore.HueRamp],
   hidden : Map[String, Bool],
   use_oklch : Bool,
+  chart_w : Double,
 ) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
-  let s = 433.5 / 460.0
+  // SVG `viewBox="0 0 460 220"` in a `w-full h-[220px]` box (xMidYMid meet):
+  // uniform scale, never above 1.
+  let s = (chart_w / 460.0).min(1.0).max(0.25)
   let oy = (220.0 - 220.0 * s) / 2.0
   let pad_l = 34.0
   let pad_t = 14.0
@@ -492,7 +495,12 @@ fn render_ramp_chart(
       @UiNative.label(title, class="text-xs font-bold"),
       @UiNative.box(
         class="w-full h-[220px] block text-foreground flex flex-row justify-center",
-        [@UiNative.box(class="relative w-[433.5px] h-[220px] shrink-0", items)],
+        [
+          @UiNative.box(
+            class="relative w-[\{sc_px(460.0 * s)}] h-[220px] shrink-0",
+            items,
+          ),
+        ],
       ),
       @UiNative.box(class="flex flex-row flex-wrap gap-1.5", legend_chips),
     ],
@@ -1324,6 +1332,17 @@ fn render_export_section(
 }
 
 ///|
+/// Content width of one Section 1 chart card for the current window: workspace
+/// (`max-w-[1440px] p-8`) → section (`p-5` + border) → `grid-cols-1
+/// xl:grid-cols-2 gap-4` → card (`p-4` + border).
+fn scales_chart_width(m : StudioModel) -> Double {
+  let ws = (m.viewport_w - 348.0).min(1440.0)
+  let inner = ws - 64.0 - 42.0
+  let col = if m.viewport_w >= 1280.0 { (inner - 16.0) / 2.0 } else { inner }
+  (col - 34.0).max(120.0)
+}
+
+///|
 fn render_scales_tab(
   m : StudioModel,
   ds : @TailwindTokens.DesignSystemSpec,
@@ -1502,12 +1521,14 @@ fn render_scales_tab(
               snap.hues,
               m.chart_hidden_hues,
               false,
+              scales_chart_width(m),
             ),
             render_ramp_chart(
               "OKLCH contrast-solved (aligned L* across hues)",
               snap.hues,
               m.chart_hidden_hues,
               true,
+              scales_chart_width(m),
             ),
           ]),
         ],

@@ -113,9 +113,17 @@ fn render_kpi_strip(
     ),
     kpi_card(
       [@UiNative.label("Live dogfood CSS rules", class=caption_class)],
-      "1125",
+      if m.sheet_rules > 0 {
+        m.sheet_rules.to_string()
+      } else {
+        "—"
+      },
       @UiNative.label(
-        "91.4 KB · 23 ms",
+        if m.sheet_rules > 0 {
+          "\{sb_fixed(m.sheet_bytes.to_double() / 1024.0, 1)} KB · \{sb_fixed(m.sheet_ms, 0)} ms"
+        } else {
+          "compiling…"
+        },
         class="text-[11px] text-muted-foreground font-mono whitespace-nowrap",
       ),
     ),
@@ -144,6 +152,7 @@ fn shell_button(
 ///|
 fn render_workspace(m : StudioModel) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
   let preview_ds = m.snapshot.design
+  sync_press_fx(preview_ds)
   // Web keeps all three `#view-*` regions in the DOM and toggles `hidden`.
   // Native: the inactive tab bodies are parked (`keep_alive`), so switching
   // back revives the existing widgets instead of rebuilding ~1k views.

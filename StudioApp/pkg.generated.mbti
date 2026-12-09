@@ -9,6 +9,8 @@ import {
 }
 
 // Values
+pub fn set_studio_clock(() -> Double) -> Unit
+
 pub fn studio_app(@UiNative.DeviceHub) -> @Ui.UiComp[Unit, StudioModel, StudioMsg, @Ui.NoEnv]
 
 pub fn studio_app_with(@UiNative.DeviceHub, preset_id? : String, tab? : StudioTab, showcase_screen? : String) -> @Ui.UiComp[Unit, StudioModel, StudioMsg, @Ui.NoEnv]
@@ -69,6 +71,13 @@ pub(all) struct StudioModel {
   toast_text : String
   export_jump : Int32
   studio_dark : Bool
+  active_spring : String
+  renaming : (String, String)?
+  viewport_w : Double
+  compute_ms : Double
+  sheet_rules : Int32
+  sheet_bytes : Int32
+  sheet_ms : Double
 }
 
 pub(all) enum StudioMsg {
@@ -102,6 +111,14 @@ pub(all) enum StudioMsg {
   SetTypeLeading(Double)
   SetDuration(String, Double)
   SetSpringPreset(String)
+  SetSpringParam(Int32, Double)
+  StartRename(String)
+  EditRename(String)
+  CommitRename
+  CancelRename
+  ViewportResized(Double)
+  SetSheetStats(Int32, Int32, Double)
+  OpenSpringLab
   SetCvdMode(String)
   SetCvdSeverity(Double)
   SetTab(StudioTab)
