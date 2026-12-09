@@ -1,4 +1,4 @@
-# mbt-design-studio (`opraying/design-studio`)
+# opraying/design-studio
 
 Cross-platform **Design System Studio** built cleanly on `opraying/ui`, `opraying/ui-kit`, `opraying/ui-native`, `opraying/tailwind`, and `opraying/colors` (`native + js`, single codebase running on macOS AppKit & Web DOM).
 
@@ -16,3 +16,13 @@ export MOON_HOME=/Users/kee/Workspace/mbt-platforms/local-registry/moon-home
 unset MOON_REGISTRY_API MOONCAKES_REGISTRY
 ./scripts/ci.sh
 ```
+
+Commands and invariants are in [`AGENTS.md`](AGENTS.md).
+
+## Changelog
+
+See [`CHANGELOG.md`](CHANGELOG.md).
+
+## License
+
+Apache-2.0 (see [LICENSE](LICENSE)).
