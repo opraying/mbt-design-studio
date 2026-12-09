@@ -11,6 +11,40 @@ fn assert_cond(cond : Bool, msg : String) -> Unit {
 }
 
 ///|
+fn parse_scroll_double(s : String) -> Double? {
+  let trimmed = s.trim()
+  if trimmed.is_empty() {
+    return None
+  }
+  let mut val = 0.0
+  let mut frac = 0.0
+  let mut div = 1.0
+  let mut seen_dot = false
+  let mut digits = 0
+  for ch in trimmed {
+    if ch >= '0' && ch <= '9' {
+      let d = (ch.to_int() - '0'.to_int()).to_double()
+      if seen_dot {
+        div = div * 10.0
+        frac = frac + d / div
+      } else {
+        val = val * 10.0 + d
+      }
+      digits += 1
+    } else if ch == '.' && !seen_dot {
+      seen_dot = true
+    } else {
+      return None
+    }
+  }
+  if digits == 0 {
+    None
+  } else {
+    Some(val + frac)
+  }
+}
+
+///|
 fn parse_tab_arg(raw : String) -> @StudioApp.StudioTab {
   match raw {
     "gallery" => Gallery
@@ -30,6 +64,7 @@ fn schedule_automation(
   ],
   smoke : Bool,
   screenshot_path : String?,
+  scroll_y : Double?,
   keep_timers : Array[@Foundation.NSTimer],
 ) -> Unit {
   let timer = @Foundation.NSTimer::scheduled_timer_with_time_interval_repeats(
@@ -67,6 +102,11 @@ fn schedule_automation(
       match screenshot_path {
         Some(png_path) => {
           root.relayout()
+          match scroll_y {
+            Some(sy) =>
+              ignore(surface.scroll_testid("workspace-scroll", 0.0, sy))
+            None => ()
+          }
           assert_cond(
             surface.capture_window_png(png_path),
             "capture_window_png failed for " + png_path,
@@ -90,6 +130,7 @@ fn main {
   let mut preset_id = "material-tonal"
   let mut tab : @StudioApp.StudioTab = Scales
   let mut screenshot_path : String? = None
+  let mut scroll_y : Double? = None
   let mut i = 1
   while i < args.length() {
     match args[i] {
@@ -108,6 +149,11 @@ fn main {
         if i + 1 < args.length() {
           i += 1
           screenshot_path = Some(args[i])
+        }
+      "--scroll-y" =>
+        if i + 1 < args.length() {
+          i += 1
+          scroll_y = parse_scroll_double(args[i])
         }
       _ => ()
     }
@@ -160,7 +206,9 @@ fn main {
 
   let timers : Array[@Foundation.NSTimer] = []
   if smoke || screenshot_path is Some(_) {
-    schedule_automation(app, surface, root, smoke, screenshot_path, timers)
+    schedule_automation(
+      app, surface, root, smoke, screenshot_path, scroll_y, timers,
+    )
   }
 
   app.run()

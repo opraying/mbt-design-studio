@@ -19,6 +19,8 @@ pub(all) struct StudioModel {
   open_sections : Map[String, Bool]
   gallery_input : String
   gallery_email : String
+  gallery_region : String
+  gallery_region_open : Bool
   gallery_checked_wcag : Bool
   gallery_checked_dark : Bool
   gallery_checked_corners : Bool
@@ -28,6 +30,7 @@ pub(all) struct StudioModel {
   gallery_slider : Double
   gallery_toggle : String
   gallery_accordion_open : String
+  gallery_dialog_open : Bool
   toast_text : String
   studio_dark : Bool
 }
@@ -51,6 +54,8 @@ pub(all) enum StudioMsg {
   ClearToast
   GallerySetInput(String)
   GallerySetEmail(String)
+  GalleryToggleRegion
+  GallerySetRegion(String)
   GalleryToggleWcag
   GalleryToggleDark
   GalleryToggleCorners
@@ -60,6 +65,7 @@ pub(all) enum StudioMsg {
   GallerySetSlider(Double)
   GallerySetToggle(String)
   GalleryToggleAccordion(String)
+  GallerySetDialogOpen(Bool)
 }
 
 ///|
@@ -120,6 +126,8 @@ pub fn studio_app_with(
         open_sections,
         gallery_input: "herdr-moonbit-migration",
         gallery_email: "design@opraying",
+        gallery_region: "us-east",
+        gallery_region_open: false,
         gallery_checked_wcag: true,
         gallery_checked_dark: false,
         gallery_checked_corners: true,
@@ -129,6 +137,7 @@ pub fn studio_app_with(
         gallery_slider: 70.0,
         gallery_toggle: "aa",
         gallery_accordion_open: "tokens",
+        gallery_dialog_open: false,
         toast_text: "",
         studio_dark: false,
       })
@@ -212,6 +221,10 @@ pub fn studio_app_with(
         ClearToast => ctx.set({ ..m, toast_text: "", })
         GallerySetInput(s) => ctx.set({ ..m, gallery_input: s, })
         GallerySetEmail(s) => ctx.set({ ..m, gallery_email: s, })
+        GalleryToggleRegion =>
+          ctx.set({ ..m, gallery_region_open: !m.gallery_region_open, })
+        GallerySetRegion(r) =>
+          ctx.set({ ..m, gallery_region: r, gallery_region_open: false, })
         GalleryToggleWcag =>
           ctx.set({ ..m, gallery_checked_wcag: !m.gallery_checked_wcag, })
         GalleryToggleDark =>
@@ -234,6 +247,8 @@ pub fn studio_app_with(
               id
             },
           })
+        GallerySetDialogOpen(open) =>
+          ctx.set({ ..m, gallery_dialog_open: open, })
       }
     },
     view=fn(_ctx, m) {

@@ -24,6 +24,8 @@ pub(all) struct StudioModel {
   open_sections : Map[String, Bool]
   gallery_input : String
   gallery_email : String
+  gallery_region : String
+  gallery_region_open : Bool
   gallery_checked_wcag : Bool
   gallery_checked_dark : Bool
   gallery_checked_corners : Bool
@@ -33,6 +35,7 @@ pub(all) struct StudioModel {
   gallery_slider : Double
   gallery_toggle : String
   gallery_accordion_open : String
+  gallery_dialog_open : Bool
   toast_text : String
   studio_dark : Bool
 }
@@ -55,6 +58,8 @@ pub(all) enum StudioMsg {
   ClearToast
   GallerySetInput(String)
   GallerySetEmail(String)
+  GalleryToggleRegion
+  GallerySetRegion(String)
   GalleryToggleWcag
   GalleryToggleDark
   GalleryToggleCorners
@@ -64,6 +69,7 @@ pub(all) enum StudioMsg {
   GallerySetSlider(Double)
   GallerySetToggle(String)
   GalleryToggleAccordion(String)
+  GallerySetDialogOpen(Bool)
 }
 
 #derive(Eq, @debug.Debug)

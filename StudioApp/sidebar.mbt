@@ -229,8 +229,8 @@ fn render_sidebar(m : StudioModel) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
         @UiNative.toggle_group(
           [("light", "☀ Light"), ("dark", "☾ Dark")],
           active=if m.config.is_dark { "dark" } else { "light" },
+          fill=true,
           design=ds,
-          extra_class="w-full",
           on_toggle=fn(v) { SetPreviewDark(v == "dark") },
         ),
         @UiNative.row_button(
@@ -263,6 +263,7 @@ fn render_sidebar(m : StudioModel) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
         @UiNative.toggle_group(
           [("soft", "Soft"), ("aa", "AA"), ("aaa", "AAA")],
           active=target_active,
+          fill=true,
           design=ds,
           on_toggle=fn(v) { SetContrastTarget(v) },
         ),
@@ -415,7 +416,7 @@ fn render_sidebar(m : StudioModel) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
           dot=true,
           design=ds,
         ),
-        @UiNative.badge("UiKit 0.4.1", tone="outline", design=ds),
+        @UiNative.badge("UiKit 0.4.2", tone="outline", design=ds),
       ]),
       @UiNative.accordion(sections, design=ds, on_toggle=fn(id) {
         ToggleSection(id)

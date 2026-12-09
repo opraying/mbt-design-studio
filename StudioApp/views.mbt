@@ -304,6 +304,18 @@ fn render_scales_tab(
 }
 
 ///|
+fn hero_display_title(preset_id : String, fallback : String) -> String {
+  match preset_id {
+    "joyful-tactile" => "Cartridge · " + fallback
+    "vaporwave-pixel" => "Tokyo 90s · " + fallback
+    "material-tonal" => "Material 3 · " + fallback
+    "cupertino-glass" => "Apple HIG · " + fallback
+    "fluent-mica" => "WinUI 3 · " + fallback
+    _ => fallback
+  }
+}
+
+///|
 fn render_semantic_slot_row(
   slots : Array[(String, String, String)],
   start : Int32,
@@ -314,15 +326,15 @@ fn render_semantic_slot_row(
     let (name, hex, on_hex) = slots[i]
     items.push(
       @UiNative.box(
-        class="flex-1 min-w-0 h-12 px-1.5 py-1 rounded-(--radius-control) bg-[\{hex}] text-[\{on_hex}] border border-border-soft flex flex-col justify-between",
+        class="flex-1 min-w-0 h-12 px-1 py-1 rounded-(--radius-control) bg-[\{hex}] text-[\{on_hex}] border border-border-soft flex flex-col justify-between",
         [
           @UiNative.label(
             name,
-            class="text-[9.5px] font-semibold text-[\{on_hex}] truncate",
+            class="text-[9px] font-semibold text-[\{on_hex}] truncate",
           ),
           @UiNative.label(
             hex,
-            class="text-[9.5px] font-mono text-[\{on_hex}] opacity-80 truncate",
+            class="text-[9px] font-mono text-[\{on_hex}] opacity-80 truncate",
           ),
         ],
       ),
@@ -357,7 +369,7 @@ fn render_gallery_tab(
   for f in snap.fills {
     fill_cards.push(
       @UiNative.box(
-        class="flex-1 min-w-0 p-1.5 rounded-(--radius-control) bg-panel border border-border-soft flex flex-col gap-1",
+        class="flex-1 min-w-0 p-1.5 rounded-(--radius-panel) bg-panel border border-border-soft flex flex-col gap-1",
         [
           @UiNative.box(
             class="w-full h-8 rounded-(--radius-control) bg-[\{f.fill_hex}] text-[\{f.on_hex}] flex items-center justify-center",
@@ -379,7 +391,7 @@ fn render_gallery_tab(
             ),
           ]),
           @UiNative.label(
-            "\{f.wcag}:1·Lc \{f.apca.round().to_int()}",
+            "\{f.wcag}:1·Lc \{f.apca.abs().round().to_int()}",
             class="text-[9.5px] font-mono text-muted-foreground truncate",
           ),
           @UiNative.badge(
@@ -429,7 +441,7 @@ fn render_gallery_tab(
               class="text-[11px] font-semibold tracking-widest text-text-accent",
             ),
             @UiNative.label(
-              m.config.name,
+              hero_display_title(m.active_preset_id, m.config.name),
               class="text-2xl font-bold tracking-tight text-foreground",
             ),
             @UiNative.paragraph(
@@ -654,6 +666,43 @@ fn render_gallery_tab(
             ]),
             @UiNative.box(class="flex-1 min-w-0", [
               @UiNative.field(
+                @UiNative.with_testid(
+                  @UiNative.select(
+                    [
+                      ("us-east", "us-east · Virginia"),
+                      ("eu-central", "eu-central · Frankfurt"),
+                      ("ap-northeast", "ap-northeast · Tokyo"),
+                      ("ap-southeast", "ap-southeast · Singapore"),
+                    ],
+                    value=m.gallery_region,
+                    open=m.gallery_region_open,
+                    design=ds,
+                    extra_class="w-full min-w-0",
+                    on_toggle=GalleryToggleRegion,
+                    on_select=fn(v) { GallerySetRegion(v) },
+                  ),
+                  "gallery-region-select",
+                ),
+                label="Region",
+                design=ds,
+              ),
+            ]),
+          ]),
+          @UiNative.box(class="w-full flex flex-row gap-3", [
+            @UiNative.box(class="flex-1 min-w-0", [
+              @UiNative.field(
+                @UiKit.input(value=m.gallery_email, invalid=true, design=ds, on_input=fn(
+                  s,
+                ) {
+                  GallerySetEmail(s)
+                }),
+                label="Email",
+                error="Enter e.g. design@opraying.dev",
+                design=ds,
+              ),
+            ]),
+            @UiNative.box(class="flex-1 min-w-0", [
+              @UiNative.field(
                 @UiKit.input(
                   value="sk-live-••••••••",
                   disabled=true,
@@ -665,16 +714,6 @@ fn render_gallery_tab(
               ),
             ]),
           ]),
-          @UiNative.field(
-            @UiKit.input(value=m.gallery_email, invalid=true, design=ds, on_input=fn(
-              s,
-            ) {
-              GallerySetEmail(s)
-            }),
-            label="Email",
-            error="Enter a complete address, e.g. design@opraying.dev",
-            design=ds,
-          ),
           @UiNative.box(class="w-full flex flex-row gap-4 pt-1", [
             @UiNative.box(class="flex-1 min-w-0 flex flex-col gap-2", [
               @UiNative.label(
@@ -790,36 +829,116 @@ fn render_gallery_tab(
       ),
     ]),
 
-    // Surface Ladder, Radii, Callout & Accordion Card
+    // Elevation, Shadows, Surface Ladder & Radii Card
     @UiNative.card(
       [
-        @UiNative.box(class="w-full flex flex-row gap-5 items-start", [
-          @UiNative.box(class="flex-1 min-w-0 flex flex-col gap-3", [
+        @UiNative.box(class="w-full flex flex-row gap-3", [
+          @UiNative.box(
+            class="flex-1 min-w-0 p-3 rounded-(--radius-panel) bg-card border border-border-soft shadow-xs flex flex-col gap-1",
+            [
+              @UiNative.label(
+                "shadow-xs",
+                class="text-xs font-mono font-semibold text-foreground",
+              ),
+              @UiNative.label(
+                "Resting card",
+                class="text-[11px] text-muted-foreground",
+              ),
+            ],
+          ),
+          @UiNative.box(
+            class="flex-1 min-w-0 p-3 rounded-(--radius-panel) bg-card border border-border-soft shadow-sm flex flex-col gap-1",
+            [
+              @UiNative.label(
+                "shadow-sm",
+                class="text-xs font-mono font-semibold text-foreground",
+              ),
+              @UiNative.label(
+                "Subtle lift",
+                class="text-[11px] text-muted-foreground",
+              ),
+            ],
+          ),
+          @UiNative.box(
+            class="flex-1 min-w-0 p-3 rounded-(--radius-panel) bg-card border border-border-soft shadow-md flex flex-col gap-1",
+            [
+              @UiNative.label(
+                "shadow-md",
+                class="text-xs font-mono font-semibold text-foreground",
+              ),
+              @UiNative.label(
+                "Popover depth",
+                class="text-[11px] text-muted-foreground",
+              ),
+            ],
+          ),
+          @UiNative.box(
+            class="flex-1 min-w-0 p-3 rounded-(--radius-panel) bg-card border border-border-soft shadow-lg flex flex-col gap-1",
+            [
+              @UiNative.label(
+                "shadow-lg",
+                class="text-xs font-mono font-semibold text-foreground",
+              ),
+              @UiNative.label(
+                "Modal floating",
+                class="text-[11px] text-muted-foreground",
+              ),
+            ],
+          ),
+          @UiNative.box(
+            class="flex-1 min-w-0 p-3 rounded-(--radius-panel) bg-card border border-border-soft shadow-(--shadow-card) flex flex-col gap-1",
+            [
+              @UiNative.label(
+                "shadow-card",
+                class="text-xs font-mono font-semibold text-foreground",
+              ),
+              @UiNative.label(
+                "Active recipe",
+                class="text-[11px] text-muted-foreground",
+              ),
+            ],
+          ),
+        ]),
+        @UiNative.box(class="w-full flex flex-row gap-5 items-start pt-1", [
+          @UiNative.box(class="flex-1 min-w-0 flex flex-col gap-2.5", [
             @UiNative.label(
               "SURFACE LADDER (HOLT)",
               class="text-[11px] font-semibold tracking-wider text-muted-foreground",
             ),
             surface_ladder,
-            @UiNative.callout(
+            @UiNative.box(
+              class="w-full p-3.5 rounded-(--radius-panel) bg-gradient-to-r from-primary to-info text-primary-foreground flex flex-row items-center justify-between gap-3",
               [
-                @UiNative.label(
-                  "All components share the same Tailwind v4 tokens compiled inside UiNativeReconciler.",
-                  class="text-xs text-foreground",
+                @UiNative.box(class="flex flex-col gap-0.5 min-w-0", [
+                  @UiNative.label(
+                    "Linear Gradient · Primary → Info",
+                    class="text-xs font-semibold text-primary-foreground",
+                  ),
+                  @UiNative.label(
+                    "Native CAGradientLayer driven by FabricStyle tokens.",
+                    class="text-[11px] text-primary-foreground opacity-90",
+                  ),
+                ]),
+                @UiNative.box(
+                  class="px-2.5 py-1 rounded-(--radius-control) bg-card text-foreground outline-2 outline-offset-2 outline-ring shrink-0",
+                  [
+                    @UiNative.label(
+                      "Focus Ring",
+                      class="text-[11px] font-mono font-semibold text-foreground",
+                    ),
+                  ],
                 ),
               ],
-              title="Zero Hardcoded Colors",
-              tone="info",
-              design=ds,
             ),
           ]),
-          @UiNative.box(class="flex-1 min-w-0 flex flex-col gap-3", [
+          @UiNative.box(class="flex-1 min-w-0 flex flex-col gap-2.5", [
             @UiNative.label(
-              "RADIUS SPECIMENS & DISCLOSURE",
+              "RADIUS & TYPOGRAPHY SPECIMENS",
               class="text-[11px] font-semibold tracking-wider text-muted-foreground",
             ),
             @UiNative.box(class="w-full flex flex-row gap-3", [
               @UiNative.box(
-                class="flex-1 h-14 bg-primary text-primary-foreground rounded-(--radius-control) flex items-center justify-center",
+                class="flex-1 h-12 bg-primary text-primary-foreground rounded-(--radius-control) flex items-center justify-center",
                 [
                   @UiNative.label(
                     "control",
@@ -828,7 +947,7 @@ fn render_gallery_tab(
                 ],
               ),
               @UiNative.box(
-                class="flex-1 h-14 bg-panel border border-border rounded-(--radius-panel) flex items-center justify-center",
+                class="flex-1 h-12 bg-panel border border-border rounded-(--radius-panel) flex items-center justify-center",
                 [
                   @UiNative.label(
                     "panel",
@@ -837,7 +956,7 @@ fn render_gallery_tab(
                 ],
               ),
               @UiNative.box(
-                class="flex-1 h-14 bg-card border border-border shadow-(--shadow-card) rounded-(--radius-card) flex items-center justify-center",
+                class="flex-1 h-12 bg-card border border-border shadow-(--shadow-card) rounded-(--radius-card) flex items-center justify-center",
                 [
                   @UiNative.label(
                     "card",
@@ -845,6 +964,101 @@ fn render_gallery_tab(
                   ),
                 ],
               ),
+            ]),
+            @UiNative.box(
+              class="w-full p-3 rounded-(--radius-panel) bg-panel border border-border-soft flex flex-row items-baseline justify-between gap-3",
+              [
+                @UiNative.label(
+                  "Display",
+                  class="text-xl font-bold text-foreground",
+                ),
+                @UiNative.label(
+                  "Heading",
+                  class="text-base font-semibold text-foreground",
+                ),
+                @UiNative.label("Body 14", class="text-sm text-foreground"),
+                @UiNative.label(
+                  "Caption",
+                  class="text-xs text-muted-foreground",
+                ),
+                @UiNative.label(
+                  "Mono",
+                  class="text-xs font-mono text-text-accent",
+                ),
+              ],
+            ),
+          ]),
+        ]),
+      ],
+      title="Elevation, Surface Ladder & Native FX",
+      design=ds,
+      extra_class="p-5 gap-3",
+    ),
+
+    // Overlays, Callouts, Disclosure & Live Data Table Card
+    @UiNative.card(
+      [
+        @UiNative.box(class="w-full flex flex-row gap-5 items-start", [
+          @UiNative.box(class="flex-1 min-w-0 flex flex-col gap-2.5", [
+            @UiNative.box(class="flex flex-row flex-wrap items-center gap-2", [
+              @UiNative.with_testid(
+                @UiNative.kit_button(
+                  "Open Dialog",
+                  variant="primary",
+                  size="sm",
+                  design=ds,
+                  on_press=GallerySetDialogOpen(true),
+                ),
+                "gallery-open-dialog-btn",
+              ),
+              @UiNative.kit_button(
+                "Show Toast",
+                variant="secondary",
+                size="sm",
+                design=ds,
+                on_press=ClipboardDone(
+                  "Preview", "DesignSystemSpec tokens synced!",
+                ),
+              ),
+            ]),
+            @UiNative.callout(
+              [
+                @UiNative.label(
+                  "Info · Tokens compiled cleanly inside UiNativeReconciler.",
+                  class="text-xs text-foreground",
+                ),
+              ],
+              title="Zero Hardcoded Colors",
+              tone="info",
+              design=ds,
+            ),
+            @UiNative.box(class="w-full flex flex-row gap-2", [
+              @UiNative.box(class="flex-1 min-w-0", [
+                @UiNative.callout(
+                  [
+                    @UiNative.label(
+                      "12/12 pairs pass.",
+                      class="text-[11px] text-foreground",
+                    ),
+                  ],
+                  title="Success",
+                  tone="success",
+                  design=ds,
+                ),
+              ]),
+              @UiNative.box(class="flex-1 min-w-0", [
+                @UiNative.callout(
+                  [
+                    @UiNative.label(
+                      "Check hover ink.",
+                      class="text-[11px] text-foreground",
+                    ),
+                  ],
+                  title="Warning",
+                  tone="warning",
+                  design=ds,
+                ),
+              ]),
             ]),
             @UiNative.accordion(
               [
@@ -863,11 +1077,40 @@ fn render_gallery_tab(
               on_toggle=fn(id) { GalleryToggleAccordion(id) },
             ),
           ]),
+          @UiNative.box(class="flex-1 min-w-0 flex flex-col gap-2", [
+            @UiNative.label(
+              "LIVE CONTRAST AUDIT TABLE",
+              class="text-[11px] font-semibold tracking-wider text-muted-foreground",
+            ),
+            @UiNative.data_table(
+              [
+                { id: "pair", label: "Pair", },
+                { id: "wcag", label: "WCAG", },
+                { id: "apca", label: "APCA", },
+              ],
+              snap.audits
+              .iter()
+              .take(5)
+              .map(fn(a) -> @UiNative.DataTableRow {
+                {
+                  id: a.pair,
+                  cells: [
+                    a.pair,
+                    "\{a.wcag}:1",
+                    "Lc \{a.apca.abs().round().to_int()}",
+                  ],
+                }
+              })
+              .collect(),
+              selected_id="accent / surface",
+              design=ds,
+            ),
+          ]),
         ]),
       ],
-      title="Elevation, Surface Ladder & Disclosure",
+      title="Overlays, Feedback & Data Table",
       design=ds,
-      extra_class="p-6 gap-4",
+      extra_class="p-5 gap-3",
     ),
   ])
 }
@@ -997,6 +1240,42 @@ fn render_workspace(m : StudioModel) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
     render_kpi_strip(m, preview_ds),
     body,
   ]
+
+  if m.gallery_dialog_open {
+    children.push(
+      @UiNative.with_testid(
+        @UiNative.dialog(
+          [
+            @UiNative.paragraph(
+              "Applies the active DesignSystemSpec palette, corner geometry, and contrast targets across UiKit.",
+              class="text-xs text-muted-foreground",
+            ),
+            @UiNative.box(class="flex flex-row justify-end gap-2 pt-2", [
+              @UiNative.kit_button(
+                "Cancel",
+                variant="outline",
+                size="sm",
+                design=preview_ds,
+                on_press=GallerySetDialogOpen(false),
+              ),
+              @UiNative.kit_button(
+                "Confirm",
+                variant="primary",
+                size="sm",
+                design=preview_ds,
+                on_press=GallerySetDialogOpen(false),
+              ),
+            ]),
+          ],
+          open=true,
+          title="Replace the HOLT theme?",
+          design=preview_ds,
+          on_dismiss=GallerySetDialogOpen(false),
+        ),
+        "gallery-dialog",
+      ),
+    )
+  }
 
   if !m.toast_text.is_empty() {
     children.push(

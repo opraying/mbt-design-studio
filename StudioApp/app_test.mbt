@@ -59,6 +59,19 @@ test "StudioApp mounts, switches presets/tabs/gallery, copies export, and isolat
   host.click(g_checkbox)
   assert_false(root.model().gallery_checked_wcag)
 
+  root.send(GalleryToggleRegion)
+  assert_true(root.model().gallery_region_open)
+  root.send(GallerySetRegion("eu-central"))
+  assert_eq(root.model().gallery_region, "eu-central")
+  assert_false(root.model().gallery_region_open)
+
+  let dlg_btn = host.node_by_testid("gallery-open-dialog-btn").unwrap()
+  host.click(dlg_btn)
+  assert_true(root.model().gallery_dialog_open)
+  assert_true(host.node_by_testid("gallery-dialog") is Some(_))
+  root.send(GallerySetDialogOpen(false))
+  assert_false(root.model().gallery_dialog_open)
+
   // Export & clipboard toast
   root.send(SetTab(Export))
   assert_true(host.node_by_testid("tab-content-export") is Some(_))
