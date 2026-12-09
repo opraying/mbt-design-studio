@@ -1,0 +1,18 @@
+# mbt-design-studio (`opraying/design-studio`)
+
+Cross-platform **Design System Studio** built cleanly on `opraying/ui`, `opraying/ui-kit`, `opraying/ui-native`, `opraying/tailwind`, and `opraying/colors` (`native + js`, single codebase running on macOS AppKit & Web DOM).
+
+## Architecture
+
+- **`StudioCore/`** (`native+js`, zero FFI): Pure OKLCH + WCAG/APCA contrast solver, Naive HSL vs OKLCH step-500 perceptual comparison, 6-hue 50–900 accessible scales, semantic token audit table, 5 Signature Styles + 4 HOLT Families + classic Studio presets, and MoonBit / CSS / JSON code exporters.
+- **`StudioApp/`** (`native+js`, zero FFI): Pure `@Ui` + `@UiNative` + `@UiKit` application shell with scoped `DesignSystemSpec` preview isolation (`@UiNative.theme_scope("preview", ...)`).
+- **`web/`** (`js`): Browser DOM runner via `@UiNativeDom.mount`.
+- **`macos/`** (`native`): Native macOS AppKit runner via `@UiAppKit.mount_window` (zero JS engine), with `--smoke` verification mode.
+
+## Commands
+
+```bash
+export MOON_HOME=/Users/kee/Workspace/mbt-platforms/local-registry/moon-home
+unset MOON_REGISTRY_API MOONCAKES_REGISTRY
+./scripts/ci.sh
+```

@@ -1,0 +1,68 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "opraying/design-studio/StudioApp"
+
+import {
+  "moonbitlang/core/debug",
+  "opraying/design-studio/StudioCore",
+  "opraying/ui-native/UiNative",
+  "opraying/ui/Ui",
+}
+
+// Values
+pub fn studio_app(@UiNative.DeviceHub) -> @Ui.UiComp[Unit, StudioModel, StudioMsg, @Ui.NoEnv]
+
+// Errors
+
+// Types and methods
+pub(all) struct StudioModel {
+  config : @StudioCore.StudioConfig
+  snapshot : @StudioCore.StudioSnapshot
+  active_preset_id : String
+  active_tab : StudioTab
+  open_sections : Map[String, Bool]
+  gallery_checked : Bool
+  gallery_switch : Bool
+  gallery_slider : Double
+  gallery_input : String
+  gallery_radio : String
+  gallery_toggle : String
+  gallery_accordion_open : String
+  toast_text : String
+  studio_dark : Bool
+}
+
+pub(all) enum StudioMsg {
+  SelectPreset(String)
+  SetPreviewDark(Bool)
+  ToggleStudioDark
+  ToggleWcagSolver
+  SetContrastTarget(String)
+  SetSurfaceContrast(Double)
+  SetThemeName(String)
+  SetSeedHex(String, String)
+  SetSurfaceStyle(String)
+  SetRadiusScale(Double)
+  SetTab(StudioTab)
+  ToggleSection(String)
+  CopyText(String, String)
+  ClipboardDone(String, String)
+  ClearToast
+  GalleryToggleCheck
+  GalleryToggleSwitch
+  GallerySetSlider(Double)
+  GallerySetInput(String)
+  GallerySetRadio(String)
+  GallerySetToggle(String)
+  GalleryToggleAccordion(String)
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum StudioTab {
+  Scales
+  Gallery
+  Export
+}
+
+// Type aliases
+
+// Traits

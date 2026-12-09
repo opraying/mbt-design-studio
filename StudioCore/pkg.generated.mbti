@@ -1,0 +1,122 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "opraying/design-studio/StudioCore"
+
+import {
+  "opraying/colors/Colors",
+  "opraying/colors/ColorsDesign",
+  "opraying/tailwind/TailwindTokens",
+}
+
+// Values
+pub fn builtin_presets() -> Array[StudioPreset]
+
+pub fn compute_snapshot(StudioConfig) -> StudioSnapshot
+
+pub fn config_from_holt_family(@TailwindTokens.SemanticFamily, dark? : Bool) -> StudioConfig
+
+pub fn config_from_recipe(@TailwindTokens.StyleRecipe) -> StudioConfig
+
+pub fn contrast_text_hex(@Colors.Color) -> String
+
+pub fn default_config() -> StudioConfig
+
+pub fn find_preset_config(String) -> StudioConfig?
+
+pub fn parse_hex_or(String, @Colors.Color) -> @Colors.Color
+
+pub fn slugify(String) -> String
+
+// Errors
+
+// Types and methods
+pub(all) struct AuditRow {
+  pair : String
+  fg_hex : String
+  bg_hex : String
+  wcag : Double
+  apca : Double
+  level : String
+  required : Double
+  passed : Bool
+}
+
+pub(all) struct HueRamp {
+  name : String
+  seed_hex : String
+  accessible : Array[SwatchInfo]
+  naive_hsl : Array[SwatchInfo]
+}
+
+pub(all) struct Step500Pair {
+  name : String
+  naive : SwatchInfo
+  oklch : SwatchInfo
+}
+
+pub(all) struct StudioConfig {
+  name : String
+  preset_id : String
+  accent : @Colors.Color
+  success : @Colors.Color
+  warning : @Colors.Color
+  danger : @Colors.Color
+  info : @Colors.Color
+  light_surface : @Colors.Color
+  light_ink : @Colors.Color
+  dark_surface : @Colors.Color
+  dark_ink : @Colors.Color
+  contrast : Double
+  is_dark : Bool
+  enforce_wcag : Bool
+  target : @TailwindTokens.ContrastTarget
+  shape : @TailwindTokens.ThemeShape
+  type_scale : Double
+  type_leading : Double
+}
+pub fn StudioConfig::scheme(Self, Bool, Bool) -> @ColorsDesign.SurfaceScheme
+pub fn StudioConfig::seed(Self, Bool, Bool) -> @ColorsDesign.ThemeSeed
+pub fn StudioConfig::to_design_spec(Self) -> @TailwindTokens.DesignSystemSpec
+pub fn StudioConfig::to_moonbit_code(Self) -> String
+pub fn StudioConfig::to_semantic_spec(Self) -> @TailwindTokens.DesignSystemSpec
+
+pub(all) struct StudioPreset {
+  id : String
+  category : String
+  name : String
+  tagline : String
+  accent_hex : String
+  surface_hex : String
+  config : StudioConfig
+}
+
+pub(all) struct StudioSnapshot {
+  config : StudioConfig
+  design : @TailwindTokens.DesignSystemSpec
+  semantic_design : @TailwindTokens.DesignSystemSpec
+  chrome_design : @TailwindTokens.DesignSystemSpec
+  surface_hex : String
+  ink_hex : String
+  hues : Array[HueRamp]
+  step500_pairs : Array[Step500Pair]
+  oklch_l_spread : Double
+  hsl_l_spread : Double
+  audits : Array[AuditRow]
+  audit_passed : Int32
+  audit_total : Int32
+}
+pub fn StudioSnapshot::to_css_variables(Self) -> String
+pub fn StudioSnapshot::to_json_str(Self) -> String
+
+pub(all) struct SwatchInfo {
+  step : String
+  hex : String
+  on_hex : String
+  oklch_l : Double
+  wcag : Double
+  apca : Double
+  level : String
+}
+
+// Type aliases
+
+// Traits

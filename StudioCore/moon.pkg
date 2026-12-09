@@ -1,0 +1,7 @@
+import {
+  "opraying/colors/Colors",
+  "opraying/colors/ColorsDesign",
+  "opraying/tailwind/TailwindTokens",
+}
+
+supported_targets = "native+js"

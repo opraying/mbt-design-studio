@@ -1,0 +1,13 @@
+import {
+  "opraying/ui/Ui",
+  "opraying/tailwind/TailwindTokens",
+  "opraying/ui-native/UiNative",
+  "opraying/design-studio/StudioCore",
+}
+
+import {
+  "opraying/ui-native/UiNativeTesting",
+  "opraying/ui-native/UiNativeReconciler",
+} for "test"
+
+supported_targets = "native+js"
