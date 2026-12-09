@@ -2,8 +2,10 @@
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
-if [[ -z "${MOON_HOME:-}" && -d "/Users/kee/Workspace/mbt-platforms/local-registry/moon-home" ]]; then
-  export MOON_HOME="/Users/kee/Workspace/mbt-platforms/local-registry/moon-home"
+repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+local_moon_home="${repo_root}/../../mbt-platforms/local-registry/moon-home"
+if [[ -z "${MOON_HOME:-}" && -d "${local_moon_home}" ]]; then
+  export MOON_HOME="${local_moon_home}"
 fi
 unset MOON_REGISTRY_API MOONCAKES_REGISTRY
 

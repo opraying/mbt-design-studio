@@ -12,7 +12,6 @@ Cross-platform **Design System Studio** built cleanly on `opraying/ui`, `oprayin
 ## Commands
 
 ```bash
-export MOON_HOME=/Users/kee/Workspace/mbt-platforms/local-registry/moon-home
 unset MOON_REGISTRY_API MOONCAKES_REGISTRY
 ./scripts/ci.sh
 ```
