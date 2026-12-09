@@ -34,8 +34,8 @@ import {
   "opraying/tailwind@0.5.9",
   "opraying/fabric@0.5.19",
   "opraying/ui@0.5.3",
-  "opraying/ui-kit@0.4.10",
-  "opraying/ui-native@0.10.15",
+  "opraying/ui-kit@0.4.11",
+  "opraying/ui-native@0.10.16",
   "opraying/js@0.2.2",
   "opraying/objc2@0.9.3",
 }

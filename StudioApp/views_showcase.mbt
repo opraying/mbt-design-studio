@@ -6,24 +6,27 @@
 /// accordion grid-rows trick) are expressed as model-driven conditionals.
 
 ///|
-/// Web "UI.btn" label typography (weight / case / tracking come from the theme).
-let sc_btn_label : String = "[font-weight:var(--label-weight)] [text-transform:var(--label-case)] [letter-spacing:var(--label-tracking)]"
-
-///|
-/// Web "UI.btn" base box classes ("inline-flex" row).
-let sc_btn_base : String = "flex flex-row items-center justify-center gap-2 rounded-(--radius-control) select-none"
-
-///|
+/// Showcase action button backed by `@UiNative.kit_button` with Signature-Style press feedback.
 fn show_button(
+  ds : @TailwindTokens.DesignSystemSpec,
   text : String,
   on_press~ : StudioMsg,
+  variant~ : String = "primary",
+  size~ : String = "md",
   box_class~ : String,
   label_class~ : String,
   testid? : String,
 ) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
-  @UiNative.box(on_press~, testid?, class="\{sc_btn_base} \{box_class}", [
-    @UiNative.label(text, class="\{sc_btn_label} \{label_class}"),
-  ])
+  @UiNative.kit_button(
+    text,
+    design=ds,
+    variant~,
+    size~,
+    on_press~,
+    label_class~,
+    extra_class=box_class,
+    testid?,
+  )
 }
 
 ///|
@@ -347,25 +350,14 @@ fn render_agent_workbench(
         ]),
         @UiNative.box(class="flex flex-row items-center gap-2.5", [
           sc_plan_done_mark(),
-          // Web: one `line-through` span around `Add <code>…</code> to …`:
-          // CSS draws the decoration once with the span's metrics, so the
-          // `text-xs` code does not get its own, lower strike. One 1px rule
-          // across the row reproduces that instead of three per-label strikes.
-          @UiNative.box(class="relative flex flex-row items-baseline gap-x-1", [
-            @UiNative.label("Add", class="text-sm text-muted-foreground"),
-            @UiNative.label(
-              "solve_fill_pair",
-              class="font-mono text-xs text-muted-foreground",
-            ),
-            @UiNative.label(
-              "to ColorsDesign",
-              class="text-sm text-muted-foreground",
-            ),
-            @UiNative.box(
-              class="pointer-events-none absolute left-0 right-0 top-1/2 h-px bg-muted-foreground",
-              [],
-            ),
-          ]),
+          @UiNative.rich_text(
+            [
+              @UiNative.text_run("Add "),
+              @UiNative.text_run("solve_fill_pair", class="font-mono text-xs"),
+              @UiNative.text_run(" to ColorsDesign"),
+            ],
+            class="text-sm text-muted-foreground line-through",
+          ),
         ]),
         @UiNative.box(class="flex flex-row items-center gap-2.5", [
           @UiNative.box(
@@ -446,15 +438,21 @@ fn render_agent_workbench(
           ),
           @UiNative.box(class="flex flex-row items-center gap-2 shrink-0", [
             show_button(
+              ds,
               "Reject",
               on_press=ShowcaseSetApproval("rejected"),
-              box_class="h-7 px-3 bg-transparent hover:bg-hover",
+              variant="ghost",
+              size="sm",
+              box_class="bg-transparent hover:bg-hover",
               label_class="text-xs text-foreground",
             ),
             show_button(
+              ds,
               "Approve",
               on_press=ShowcaseSetApproval("approved"),
-              box_class="h-7 px-3 \{accent_bg} shadow-(--shadow-control) hover:opacity-90",
+              variant="primary",
+              size="sm",
+              box_class="\{accent_bg} hover:opacity-90",
               label_class="text-xs text-primary-foreground",
             ),
           ]),
@@ -493,9 +491,12 @@ fn render_agent_workbench(
       class="flex flex-col bg-sidebar border-r border-sidebar-border p-3 gap-4 min-w-0",
       [
         show_button(
+          ds,
           "＋ New thread",
           on_press=ShowcaseSelectThread("migration"),
-          box_class="h-9 px-4 \{accent_bg} shadow-(--shadow-control) hover:opacity-90 w-full",
+          variant="primary",
+          size="md",
+          box_class="\{accent_bg} hover:opacity-90 w-full",
           label_class="text-sm text-primary-foreground",
         ),
         @UiNative.box(class="flex flex-col gap-0.5", [
@@ -564,11 +565,14 @@ fn render_agent_workbench(
               ],
             ),
             show_button(
+              ds,
               "Open PR",
               on_press=GalleryShowToast(
                 "Pull Request", "Draft PR ready from herdr/moonbit-migration",
               ),
-              box_class="h-7 px-3 bg-secondary border border-border shadow-(--shadow-control) [--tw-shadow-color:var(--color-secondary-edge)] hover:bg-hover",
+              variant="secondary",
+              size="sm",
+              box_class="hover:bg-hover",
               label_class="text-xs text-secondary-foreground",
             ),
           ]),
@@ -614,10 +618,13 @@ fn render_agent_workbench(
                 ),
               ]),
               show_button(
+                ds,
                 "↑",
                 on_press=ShowcaseSendMessage,
+                variant="primary",
+                size="icon",
                 testid="showcase-send-btn",
-                box_class="w-8 h-8 \{accent_bg} shadow-(--shadow-control) hover:opacity-90",
+                box_class="w-8 h-8 \{accent_bg} hover:opacity-90",
                 label_class="text-sm text-primary-foreground",
               ),
             ],

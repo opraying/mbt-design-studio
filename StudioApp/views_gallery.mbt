@@ -21,20 +21,10 @@ fn hero_display_title(preset_id : String, fallback : String) -> String {
 let gal_section_cls : String = "p-6 rounded-(--radius-card) bg-card [backdrop-filter:var(--surface-backdrop)] text-card-foreground border border-border shadow-(--shadow-card) flex flex-col gap-5 min-w-0"
 
 ///|
-/// Web: `enabled:hover:[translate:var(--lift-x)_var(--lift-y)]
-/// enabled:active:[translate:var(--press-x)_var(--press-y)]
-/// enabled:active:[scale:var(--press-scale)]`. Disabled buttons simply do not
-/// get the classes (the native tree has no `enabled:` variant).
-let gal_press_fx : String = " hover:[translate:var(--lift-x)_var(--lift-y)] active:[translate:var(--press-x)_var(--press-y)] active:[scale:var(--press-scale)]"
-
-///|
 let gal_eyebrow_cls : String = "text-xs font-semibold uppercase tracking-widest text-text-accent"
 
 ///|
 let gal_caption_cls : String = "text-xs font-semibold uppercase tracking-wider text-muted-foreground"
-
-///|
-let gal_label_fx : String = "[font-weight:var(--label-weight)] [text-transform:var(--label-case)] [letter-spacing:var(--label-tracking)]"
 
 ///|
 let gal_field_cls : String = "w-full h-9 px-3 rounded-(--radius-control) bg-field text-foreground border border-input text-sm outline-none placeholder:text-muted-foreground shadow-(--shadow-field) focus:shadow-(--shadow-field-focus) focus:border-field-active"
@@ -103,56 +93,15 @@ fn gal_radius_text(
 }
 
 ///|
-/// Inline rich text: Web `<p>` with mixed `<code>`/`<strong>` runs. Every word
-/// becomes its own label inside a wrapping baseline row so the paragraph still
-/// wraps; a run that does not end in a space glues to the next run.
+/// Inline rich text backed by native `@UiNative.rich_text`: mixed styled spans
+/// inside a single `NSAttributedString` wrapping line box (zero word-soup boxes).
 fn gal_rich(
   cls : String,
   runs : Array[(String, String)],
 ) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
-  // Words separated by a space are separate flex items so the row wraps like
-  // inline text; pieces with no space between them (a run that does not end
-  // in a space followed by one that does not start with one, e.g. `mono` +
-  // `.`) form one unbreakable group, so punctuation never wraps alone.
-  let groups : Array[Array[(String, String)]] = []
-  let mut glue_prev = false
-  for run in runs {
-    let (text, run_cls) = run
-    let words : Array[String] = []
-    for w in text.split(" ") {
-      let s = w.to_owned()
-      if !s.is_empty() {
-        words.push(s)
-      }
-    }
-    for i, w in words {
-      if i == 0 && glue_prev && !text.has_prefix(" ") && !groups.is_empty() {
-        groups[groups.length() - 1].push((w, run_cls))
-      } else {
-        groups.push([(w, run_cls)])
-      }
-    }
-    if !words.is_empty() {
-      glue_prev = !text.has_suffix(" ")
-    }
-  }
-  let nodes : Array[@Ui.ViewNode[StudioMsg, @Ui.NoEnv]] = []
-  for gi, g in groups {
-    let gap = if gi == groups.length() - 1 { "" } else { " mr-1" }
-    if g.length() == 1 {
-      nodes.push(gal_t(g[0].0, g[0].1 + gap))
-    } else {
-      nodes.push(
-        @UiNative.box(
-          class="flex flex-row items-baseline shrink-0" + gap,
-          g.map(fn(p) { gal_t(p.0, p.1) }),
-        ),
-      )
-    }
-  }
-  @UiNative.box(
-    class="w-full flex flex-row flex-wrap items-start " + cls,
-    nodes,
+  @UiNative.rich_text(
+    runs.map(fn(r) { @UiNative.text_run(r.0, class=r.1) }),
+    class=cls,
   )
 }
 
@@ -190,10 +139,9 @@ fn gal_chip(text : String) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
 }
 
 ///|
-/// Web button recipe (`h-9 px-4 text-sm bg-primary ...`): `tone` is one of
-/// primary/secondary/outline/ghost/destructive/success/warning/info and `size`
-/// one of sm/md/lg/icon/icon-ghost.
+/// Gallery button backed directly by `@UiNative.kit_button` + `UiKitRecipes`.
 fn gal_btn(
+  ds : @TailwindTokens.DesignSystemSpec,
   text : String,
   tone~ : String = "primary",
   size~ : String = "md",
@@ -203,86 +151,43 @@ fn gal_btn(
   trailing~ : String = "",
   testid? : String,
 ) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
-  let (size_cls, text_size) = match size {
-    "sm" => ("h-7 px-3", "text-xs")
-    "lg" => ("h-11 px-6", "text-base")
-    "icon" => ("w-9 h-9", "text-base")
-    _ => ("h-9 px-4", "text-sm")
-  }
-  let solid = "border-0 shadow-(--shadow-control) hover:shadow-(--shadow-control-hover) active:shadow-(--shadow-control-pressed) hover:[filter:var(--hover-filter)]"
-  let (tone_cls, fg) = match tone {
-    "secondary" =>
-      (
-        "bg-secondary text-secondary-foreground border border-border shadow-(--shadow-control) hover:shadow-(--shadow-control-hover) active:shadow-(--shadow-control-pressed) [--tw-shadow-color:var(--color-secondary-edge)] hover:bg-hover",
-        "text-secondary-foreground",
-      )
-    "outline" =>
-      (
-        "bg-transparent text-foreground border border-border hover:bg-hover", "text-foreground",
-      )
-    "ghost" =>
-      (
-        "bg-transparent text-foreground border-0 hover:bg-hover", "text-foreground",
-      )
-    "destructive" | "success" | "warning" | "info" =>
-      (
-        "bg-\{tone} text-\{tone}-foreground \{solid} [--tw-shadow-color:var(--color-\{tone}-edge)]",
-        "text-\{tone}-foreground",
-      )
-    _ =>
-      (
-        "bg-primary text-primary-foreground \{solid} [--tw-shadow-color:var(--color-primary-edge)]",
-        "text-primary-foreground",
-      )
-  }
-  // Web: `enabled:hover:[translate:…] enabled:active:[translate:…] enabled:active:[scale:…]`.
-  let state = if disabled { " opacity-50" } else { gal_press_fx }
-  let label_cls = "\{text_size} \{fg} \{gal_label_fx}"
-  let children : Array[@Ui.ViewNode[StudioMsg, @Ui.NoEnv]] = [
-    gal_t(text, label_cls),
-  ]
-  if !trailing.is_empty() {
-    children.push(gal_t(trailing, label_cls))
-  }
-  let press : StudioMsg? = if disabled { None } else { on_press }
-  @UiNative.box(
-    class="inline-flex flex-row items-center justify-center gap-2 rounded-(--radius-control) \{size_cls} \{text_size} \{tone_cls}\{state} \{extra}",
-    on_press?=press,
+  @UiNative.kit_button(
+    text,
+    design=ds,
+    variant=tone,
+    size~,
+    disabled~,
+    on_press?,
+    trailing~,
+    extra_class=extra,
     testid?,
-    children,
   )
 }
 
 ///|
-/// Web solid badge (`h-6 px-2.5 rounded-full bg-* text-*-foreground`).
+/// Gallery solid badge backed directly by `@UiNative.badge` (`@UiKit.badge`).
 fn gal_badge(
+  ds : @TailwindTokens.DesignSystemSpec,
   text : String,
   tone : String,
 ) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
-  @UiNative.box(
-    class="inline-flex flex-row items-center h-6 px-2.5 rounded-full bg-\{tone} text-\{tone}-foreground shadow-(--shadow-2xs) [--tw-shadow-color:var(--color-\{tone}-edge)]",
-    [
-      gal_t(
-        text,
-        "text-xs font-semibold text-\{tone}-foreground [text-transform:var(--label-case)] [letter-spacing:var(--label-tracking)]",
-      ),
-    ],
-  )
+  @UiNative.badge(text, design=ds, tone~)
 }
 
 ///|
-/// Web soft status pill with a leading dot (`UI.pvPill_*` / "Healthy" badges).
+/// Gallery soft status pill with leading dot backed directly by `@UiNative.badge`.
 fn gal_status(
+  ds : @TailwindTokens.DesignSystemSpec,
   text : String,
   tone : String,
   extra~ : String = "",
 ) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
-  @UiNative.box(
-    class="inline-flex flex-row items-center gap-1.5 h-6 px-2.5 rounded-full bg-\{tone}-soft text-foreground border border-\{tone} \{extra}",
-    [
-      @UiNative.box(class="w-1.5 h-1.5 rounded-full bg-\{tone} shrink-0", []),
-      gal_t(text, "text-xs font-medium text-foreground whitespace-nowrap"),
-    ],
+  @UiNative.badge(
+    text,
+    design=ds,
+    tone="\{tone}-soft",
+    dot=true,
+    extra_class=extra,
   )
 }
 
@@ -563,8 +468,9 @@ fn gal_hero(
         ]),
         @UiNative.box(class="flex flex-row flex-wrap gap-2", chips),
         @UiNative.box(class="flex flex-row flex-wrap gap-2 pt-1", [
-          gal_btn("Export to HOLT", on_press=JumpToExport),
+          gal_btn(ds, "Export to HOLT", on_press=JumpToExport),
           gal_btn(
+            ds,
             "Open Spring Lab",
             tone="secondary",
             on_press=OpenSpringLab,
@@ -600,7 +506,9 @@ fn gal_hero(
 
 ///|
 /// Web lines 682-734: Buttons & Badges.
-fn gal_buttons() -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
+fn gal_buttons(
+  ds : @TailwindTokens.DesignSystemSpec,
+) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
   let d = "text-sm text-muted-foreground"
   @UiNative.box(class=gal_section_cls, [
     gal_head(
@@ -619,26 +527,31 @@ fn gal_buttons() -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
     @UiNative.box(class="flex flex-col gap-4", [
       @UiNative.box(class="flex flex-row flex-wrap items-center gap-2.5", [
         gal_btn(
+          ds,
           "Primary",
           on_press=GalleryShowToast("Primary", "Primary action triggered"),
           testid="gallery-primary-btn",
         ),
         gal_btn(
+          ds,
           "Secondary",
           tone="secondary",
           on_press=GalleryShowToast("Secondary", "Secondary action triggered"),
         ),
         gal_btn(
+          ds,
           "Outline",
           tone="outline",
           on_press=GalleryShowToast("Outline", "Outline action triggered"),
         ),
         gal_btn(
+          ds,
           "Ghost",
           tone="ghost",
           on_press=GalleryShowToast("Ghost", "Ghost action triggered"),
         ),
         gal_btn(
+          ds,
           "Delete",
           tone="destructive",
           on_press=GalleryShowToast("Delete", "Destructive action triggered"),
@@ -646,6 +559,7 @@ fn gal_buttons() -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
       ]),
       @UiNative.box(class="flex flex-row flex-wrap items-center gap-2.5", [
         gal_btn(
+          ds,
           "✓ Approve",
           tone="success",
           on_press=GalleryShowToast(
@@ -653,17 +567,20 @@ fn gal_buttons() -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
           ),
         ),
         gal_btn(
+          ds,
           "Review",
           tone="warning",
           on_press=GalleryShowToast("Review", "Queued for accessibility review"),
         ),
         gal_btn(
+          ds,
           "Details",
           tone="info",
           on_press=GalleryShowToast("Details", "Inspecting token details"),
         ),
-        gal_btn("Disabled", disabled=true),
+        gal_btn(ds, "Disabled", disabled=true),
         gal_btn(
+          ds,
           "Deploy",
           on_press=GalleryShowToast(
             "Deploy", "Deploying active DesignSystemSpec",
@@ -672,26 +589,31 @@ fn gal_buttons() -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
       ]),
       @UiNative.box(class="flex flex-row flex-wrap items-center gap-2.5", [
         gal_btn(
+          ds,
           "Small",
           size="sm",
           on_press=GalleryShowToast("Small", "Small button pressed"),
         ),
         gal_btn(
+          ds,
           "Medium",
           on_press=GalleryShowToast("Medium", "Medium button pressed"),
         ),
         gal_btn(
+          ds,
           "Large",
           size="lg",
           on_press=GalleryShowToast("Large", "Large button pressed"),
         ),
         gal_btn(
+          ds,
           "＋",
           tone="secondary",
           size="icon",
           on_press=GalleryShowToast("Add", "Icon add button pressed"),
         ),
         gal_btn(
+          ds,
           "⋯",
           tone="ghost",
           size="icon",
@@ -703,25 +625,19 @@ fn gal_buttons() -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
     @UiNative.box(class="flex flex-col gap-3", [
       gal_t("Badges & status", gal_caption_cls),
       @UiNative.box(class="flex flex-row flex-wrap items-center gap-2", [
-        gal_badge("Primary", "primary"),
-        gal_badge("Success", "success"),
-        gal_badge("Warning", "warning"),
-        gal_badge("Danger", "destructive"),
-        gal_badge("Info", "info"),
-        @UiNative.box(
-          class="inline-flex flex-row items-center h-6 px-2.5 rounded-full bg-secondary text-secondary-foreground border border-border",
-          [gal_t("Neutral", "text-xs font-semibold text-secondary-foreground")],
-        ),
+        gal_badge(ds, "Primary", "primary"),
+        gal_badge(ds, "Success", "success"),
+        gal_badge(ds, "Warning", "warning"),
+        gal_badge(ds, "Danger", "destructive"),
+        gal_badge(ds, "Info", "info"),
+        gal_badge(ds, "Neutral", "neutral"),
       ]),
       @UiNative.box(class="flex flex-row flex-wrap items-center gap-2", [
-        gal_status("Healthy", "success"),
-        gal_status("Degraded", "warning"),
-        gal_status("Down", "destructive"),
-        gal_status("Syncing", "info"),
-        @UiNative.box(
-          class="inline-flex flex-row items-center h-6 px-1.5 rounded-sm bg-panel text-muted-foreground border border-border",
-          [gal_t("⌘K", "text-xs font-mono text-muted-foreground")],
-        ),
+        gal_status(ds, "Healthy", "success"),
+        gal_status(ds, "Degraded", "warning"),
+        gal_status(ds, "Down", "destructive"),
+        gal_status(ds, "Syncing", "info"),
+        @UiNative.kbd("⌘K", design=ds, extra_class="px-1.5"),
       ]),
     ]),
   ])
@@ -1441,6 +1357,7 @@ fn gal_motion(
             [
               gal_t("Durations", gal_caption_cls),
               gal_btn(
+                ds,
                 "▶ Play",
                 tone="secondary",
                 size="sm",
@@ -1549,7 +1466,7 @@ fn gal_motion(
                     "transition-transform ease-spring-" + active,
                     "text-xs font-mono text-muted-foreground",
                   ),
-                  gal_btn("Toggle", size="sm", on_press=GalleryToggleMotion),
+                  gal_btn(ds, "Toggle", size="sm", on_press=GalleryToggleMotion),
                 ]),
               ],
             ),
@@ -1794,7 +1711,10 @@ fn gal_navigation(m : StudioModel) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
 
 ///|
 /// Web lines 1090-1180: Overlays & Feedback (popover / menu / tooltip rest closed).
-fn gal_overlays(m : StudioModel) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
+fn gal_overlays(
+  m : StudioModel,
+  ds : @TailwindTokens.DesignSystemSpec,
+) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
   let d = "text-sm text-muted-foreground"
   let progress = m.gallery_slider.round().to_int()
   let alerts = [
@@ -1857,6 +1777,7 @@ fn gal_overlays(m : StudioModel) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
     @UiNative.box(class="flex flex-row flex-wrap items-center gap-2.5", [
       @UiNative.box(class="relative", [
         gal_btn(
+          ds,
           "Popover",
           tone="secondary",
           on_press=GalleryShowToast(
@@ -1866,6 +1787,7 @@ fn gal_overlays(m : StudioModel) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
       ]),
       @UiNative.box(class="relative", [
         gal_btn(
+          ds,
           "Menu ▾",
           tone="secondary",
           on_press=GalleryShowToast("Menu", "Action menu options ready"),
@@ -1873,6 +1795,7 @@ fn gal_overlays(m : StudioModel) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
       ]),
       @UiNative.box(class="relative inline-flex flex-row", [
         gal_btn(
+          ds,
           "Tooltip",
           tone="outline",
           on_press=GalleryShowToast(
@@ -1881,6 +1804,7 @@ fn gal_overlays(m : StudioModel) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
         ),
       ]),
       gal_btn(
+        ds,
         "Open dialog",
         on_press=GallerySetDialogOpen(true),
         testid="gallery-open-dialog-btn",
@@ -1889,12 +1813,14 @@ fn gal_overlays(m : StudioModel) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
     @UiNative.box(class="flex flex-row flex-wrap items-center gap-2.5", [
       gal_t("Toasts", gal_caption_cls),
       gal_btn(
+        ds,
         "Success",
         tone="success",
         size="sm",
         on_press=GalleryShowToast("Success", "Theme exported to HOLT"),
       ),
       gal_btn(
+        ds,
         "Error",
         tone="destructive",
         size="sm",
@@ -1903,6 +1829,7 @@ fn gal_overlays(m : StudioModel) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
         ),
       ),
       gal_btn(
+        ds,
         "Info",
         tone="info",
         size="sm",
@@ -1918,6 +1845,7 @@ fn gal_overlays(m : StudioModel) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
             "font-mono text-xs text-muted-foreground tabular-nums",
           ),
           gal_btn(
+            ds,
             "Simulate",
             tone="ghost",
             size="sm",
@@ -1945,6 +1873,7 @@ fn gal_overlays(m : StudioModel) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
         ]),
       ]),
       gal_btn(
+        ds,
         "Restore alerts",
         tone="ghost",
         size="sm",
@@ -1956,7 +1885,9 @@ fn gal_overlays(m : StudioModel) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
 
 ///|
 /// Web lines 1184-1218: the three hover-lift cards.
-fn gal_cards() -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
+fn gal_cards(
+  ds : @TailwindTokens.DesignSystemSpec,
+) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
   let card = "p-6 rounded-(--radius-card) bg-card [backdrop-filter:var(--surface-backdrop)] text-card-foreground border border-border shadow-(--shadow-card) hover:shadow-lg hover:-translate-y-1 flex flex-col min-w-0"
   let feature = fn(text : String) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
     @UiNative.box(class="flex flex-row items-center gap-2.5", [
@@ -2035,6 +1966,7 @@ fn gal_cards() -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
         feature("WCAG + APCA audit history"),
       ]),
       gal_btn(
+        ds,
         "Start 14-day trial",
         trailing="→",
         extra="w-full mt-auto",
@@ -2079,6 +2011,7 @@ fn gal_cards() -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
             avatar("+4", "bg-raised text-foreground", "text-foreground"),
           ]),
           gal_btn(
+            ds,
             "Message",
             tone="secondary",
             size="sm",
@@ -2113,7 +2046,10 @@ fn gal_cards() -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
 /// Web lines 1221-1246 + renderTable(): Data Table. Rows are the Web's six
 /// invoices sorted by issue date (descending); the second tuple field is the
 /// selection key stored in the model (legacy ids kept for `invoice-row-*` testids).
-fn gal_table(m : StudioModel) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
+fn gal_table(
+  m : StudioModel,
+  ds : @TailwindTokens.DesignSystemSpec,
+) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
   let d = "text-sm text-muted-foreground"
   let invoices = [
     ("INV-2041", "INV-2041", "Northwind Labs", "paid", "2026-12-02", 482000),
@@ -2207,7 +2143,7 @@ fn gal_table(m : StudioModel) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
             gal_t(id, "text-sm font-mono font-medium whitespace-nowrap"),
           ]),
           @UiNative.box(class=td, [gal_t(customer, "text-sm")]),
-          @UiNative.box(class=td, [gal_status(status_label, tone)]),
+          @UiNative.box(class=td, [gal_status(ds, status_label, tone)]),
           @UiNative.box(class=td, [gal_t(date, "text-sm text-muted-foreground")]),
           @UiNative.box(class=td + " justify-end", [
             gal_t(
@@ -2249,6 +2185,7 @@ fn gal_table(m : StudioModel) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
             testid="gallery-table-filter",
           ),
           gal_btn(
+            ds,
             "Export CSV",
             on_press=GalleryShowToast("Success", "Exported 6 invoices"),
           ),
@@ -2287,7 +2224,7 @@ fn render_gallery_tab(
       preview_canvas("gallery"),
       gal_hero(m, ds),
       @UiNative.box(class="grid grid-cols-1 xl:grid-cols-2 gap-6", [
-        gal_buttons(),
+        gal_buttons(ds),
         gal_forms(m, ds),
       ]),
       gal_typography(m, ds),
@@ -2298,10 +2235,10 @@ fn render_gallery_tab(
       gal_motion(ds),
       @UiNative.box(class="grid grid-cols-1 xl:grid-cols-2 gap-6", [
         gal_navigation(m),
-        gal_overlays(m),
+        gal_overlays(m, ds),
       ]),
-      gal_cards(),
-      gal_table(m),
+      gal_cards(ds),
+      gal_table(m, ds),
       preview_texture("gallery"),
     ],
   )
