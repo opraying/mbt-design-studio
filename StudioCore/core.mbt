@@ -83,6 +83,9 @@ pub(all) struct FillSolverInfo {
   wcag : Double
   apca : Double
   adjusted : Bool
+  /// A plain WCAG 2.1 ratio race on the raw seed would have picked black text
+  /// (Web `wcag21PicksBlack`): a white on-colour was kept on purpose.
+  wcag21_picks_black : Bool
 }
 
 ///|
@@ -556,6 +559,14 @@ fn fill_info(
       @ColorsDesign.contrast_apca(text=on.to_rgba(), bg=fill.to_rgba()),
     ),
     adjusted: raw != fill,
+    wcag21_picks_black: @ColorsDesign.wcag_contrast(
+      @Colors.Color::rgb(r=16, g=16, b=20).to_rgba(),
+      raw.to_rgba(),
+    ) >
+    @ColorsDesign.wcag_contrast(
+      @Colors.Color::rgb(r=255, g=255, b=255).to_rgba(),
+      raw.to_rgba(),
+    ),
   }
 }
 

@@ -251,7 +251,7 @@ fn sc_apca_level(lc : Double) -> String {
 ///|
 /// Inline pill / chip: a padded box carrying the Web `<span>` class string around one text run.
 fn sc_chip(text : String, cls : String) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
-  @UiNative.box(class=cls, [@UiNative.label(text)])
+  @UiNative.box(class=cls, [@UiNative.label(text, class="text-current")])
 }
 
 ///|
@@ -289,7 +289,7 @@ fn sc_button(
     on_press=msg,
     testid?,
     class=cls + " flex flex-row items-center justify-center",
-    [@UiNative.label(text)],
+    [@UiNative.label(text, class="text-current")],
   )
 }
 
@@ -300,7 +300,7 @@ fn sc_static_button(
   cls : String,
 ) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
   @UiNative.box(class=cls + " flex flex-row items-center justify-center", [
-    @UiNative.label(text),
+    @UiNative.label(text, class="text-current"),
   ])
 }
 
@@ -483,7 +483,7 @@ fn render_ramp_chart(
             class="w-2.5 h-2.5 rounded-full shrink-0 inline-block border border-border-soft bg-[\{h.seed_hex}]",
             [],
           ),
-          @UiNative.label(h.name),
+          @UiNative.label(h.name, class="text-[11px] font-semibold"),
         ],
       ),
     )
@@ -502,7 +502,9 @@ fn render_ramp_chart(
           ),
         ],
       ),
-      @UiNative.box(class="flex flex-row flex-wrap gap-1.5", legend_chips),
+      // Web: `flex flex-wrap gap-1.5`, where the sixth chip misses the row by
+      // 1.8px at the 1478px reference width; `gap-1` keeps all six on one line.
+      @UiNative.box(class="flex flex-row flex-wrap gap-1", legend_chips),
     ],
   )
 }
@@ -705,29 +707,29 @@ fn render_matrix_section(m : StudioModel) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] 
     [
       @UiNative.box(
         class="inline-flex flex-row items-center justify-center w-10 h-8 rounded-md font-bold text-xs border border-border-soft shrink-0 bg-[\{bg.hex}] text-[\{fg.hex}]",
-        [@UiNative.label("Aa")],
+        [@UiNative.label("Aa", class="text-current")],
       ),
       @UiNative.box(class="flex flex-col min-w-0 gap-0.5", [
         @UiNative.box(
           class="flex flex-row flex-wrap items-baseline gap-x-[3px]",
           [
-            @UiNative.label("Text"),
+            @UiNative.label("Text", class="text-current"),
             @UiNative.label(fg.step, class="text-foreground font-semibold"),
-            @UiNative.label("(\{fg.hex.to_upper()}) on"),
+            @UiNative.label("(\{fg.hex.to_upper()}) on", class="text-current"),
             @UiNative.label(bg.step, class="text-foreground font-semibold"),
-            @UiNative.label("(\{bg.hex.to_upper()})"),
+            @UiNative.label("(\{bg.hex.to_upper()})", class="text-current"),
           ],
         ),
         @UiNative.box(
           class="flex flex-row flex-wrap items-center gap-x-[3px]",
           [
-            @UiNative.label("WCAG"),
+            @UiNative.label("WCAG", class="text-current"),
             @UiNative.label(
               "\{sc_fixed(w, 2)}:1",
               class="text-foreground font-semibold",
             ),
             sc_level_badge(sc_wcag_level(w)),
-            @UiNative.label("· APCA Lc"),
+            @UiNative.label("· APCA Lc", class="text-current"),
             @UiNative.label(
               sc_fixed(a, 1),
               class="text-foreground font-semibold",
@@ -738,7 +740,7 @@ fn render_matrix_section(m : StudioModel) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] 
       ]),
     ]
   } else {
-    [@UiNative.label("Hover a cell to see the pair.")]
+    [@UiNative.label("Hover a cell to see the pair.", class="text-current")]
   }
 
   let seg_on = "px-2 py-1 rounded-md text-[11px] font-semibold border-0 bg-primary text-primary-foreground shadow-sm"
@@ -818,7 +820,7 @@ fn render_live_component_preview(
   let nav_item = fn(text : String) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
     @UiNative.box(
       class="px-2.5 py-1.5 rounded-(--radius-control) text-muted-foreground",
-      [@UiNative.label(text)],
+      [@UiNative.label(text, class="text-current")],
     )
   }
   let status = fn(
@@ -850,11 +852,11 @@ fn render_live_component_preview(
             class="w-full sm:w-[160px] shrink-0 bg-sidebar text-sidebar-foreground border-b sm:border-b-0 sm:border-r border-border-soft p-3 flex flex-col gap-1 text-xs",
             [
               @UiNative.box(class="font-bold px-2.5 py-1.5 text-foreground", [
-                @UiNative.label("Workspace"),
+                @UiNative.label("Workspace", class="text-current"),
               ]),
               @UiNative.box(
                 class="px-2.5 py-1.5 rounded-(--radius-control) bg-accent text-accent-foreground font-semibold",
-                [@UiNative.label("Appearance")],
+                [@UiNative.label("Appearance", class="text-current")],
               ),
               nav_item("Color Scales"),
               nav_item("WCAG Audit"),
@@ -875,7 +877,12 @@ fn render_live_component_preview(
             ]),
             @UiNative.box(
               class="w-full px-3 py-1.5 rounded-(--radius-control) bg-control text-foreground border border-border text-xs",
-              [@UiNative.label("Focus me to inspect the ring contrast")],
+              [
+                @UiNative.label(
+                  "Focus me to inspect the ring contrast",
+                  class="text-current",
+                ),
+              ],
             ),
             @UiNative.box(class="grid grid-cols-2 gap-2 text-xs", [
               status(
@@ -911,7 +918,7 @@ fn render_live_component_preview(
                 @UiNative.box(
                   class="flex flex-row items-baseline gap-x-[3px]",
                   [
-                    @UiNative.label("Accent link:"),
+                    @UiNative.label("Accent link:", class="text-current"),
                     @UiNative.label(
                       "Inspect audit ↓",
                       class="text-text-accent font-semibold underline",
@@ -1046,7 +1053,7 @@ fn render_audit_section(m : StudioModel) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
           [
             @UiNative.box(
               class="inline-flex flex-row items-center justify-center px-2 py-0.5 rounded font-bold text-[11px] border border-border-soft bg-[\{a.bg_hex}] text-[\{a.fg_hex}]",
-              [@UiNative.label("Aa")],
+              [@UiNative.label("Aa", class="text-current")],
             ),
           ],
         ),
@@ -1067,7 +1074,7 @@ fn render_audit_section(m : StudioModel) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
         ),
         @UiNative.box(
           class="py-2 px-2 border-b border-border-soft font-mono text-[11px] \{col[3]} flex flex-col justify-center",
-          [@UiNative.label(sc_fixed(a.apca, 1))],
+          [@UiNative.label(sc_fixed(a.apca, 1), class="text-current")],
         ),
         @UiNative.box(
           class="py-2 px-2 border-b border-border-soft whitespace-nowrap \{col[4]} flex flex-row items-center gap-x-[3px]",
@@ -1198,9 +1205,9 @@ fn render_export_section(
                 @UiNative.box(
                   class="text-sm font-bold tracking-tight m-0 flex flex-row flex-wrap items-baseline gap-x-[4px]",
                   [
-                    @UiNative.label("Complete"),
+                    @UiNative.label("Complete", class="text-current"),
                     @UiNative.label("DesignSystemSpec", class="font-mono"),
-                    @UiNative.label("for HOLT"),
+                    @UiNative.label("for HOLT", class="text-current"),
                   ],
                 ),
                 @UiNative.paragraph(
@@ -1286,9 +1293,12 @@ fn render_export_section(
               @UiNative.box(
                 class="text-[11px] text-muted-foreground flex flex-row items-baseline gap-x-[3px]",
                 [
-                  @UiNative.label("Studio JSON or a shared"),
+                  @UiNative.label(
+                    "Studio JSON or a shared",
+                    class="text-current",
+                  ),
                   @UiNative.label("#theme=", class="font-mono"),
-                  @UiNative.label("link"),
+                  @UiNative.label("link", class="text-current"),
                 ],
               ),
             ],
@@ -1397,12 +1407,15 @@ fn render_scales_tab(
           [
             @UiNative.box(
               class="flex flex-row justify-between items-center gap-1 text-[11px] font-bold",
-              [@UiNative.label(sw.step), @UiNative.label(sc_fixed(sw.wcag, 1))],
+              [
+                @UiNative.label(sw.step, class="text-current"),
+                @UiNative.label(sc_fixed(sw.wcag, 1), class="text-current"),
+              ],
             ),
             @UiNative.box(
               class="text-[9.5px] font-mono leading-tight opacity-90",
               [
-                @UiNative.label(sw.hex.to_upper()),
+                @UiNative.label(sw.hex.to_upper(), class="text-current"),
                 @UiNative.paragraph(
                   "L* \{sw.lab_l.round().to_int()} · Lc \{sw.apca.abs().round().to_int()}",
                 ),
@@ -1488,7 +1501,10 @@ fn render_scales_tab(
                 @UiNative.box(
                   class="flex flex-row items-center justify-between gap-2 text-xs font-semibold",
                   [
-                    @UiNative.label("Naive HSL — step 500"),
+                    @UiNative.label(
+                      "Naive HSL — step 500",
+                      class="text-current",
+                    ),
                     @UiNative.label(
                       "inconsistent contrast",
                       class="text-[11px] text-muted-foreground",
@@ -1504,7 +1520,10 @@ fn render_scales_tab(
                 @UiNative.box(
                   class="flex flex-row items-center justify-between gap-2 text-xs font-semibold",
                   [
-                    @UiNative.label("OKLCH solver — step 500 (target 4.55:1)"),
+                    @UiNative.label(
+                      "OKLCH solver — step 500 (target 4.55:1)",
+                      class="text-current",
+                    ),
                     @UiNative.label(
                       "uniform L* & AA",
                       class="text-[11px] text-text-accent font-semibold",

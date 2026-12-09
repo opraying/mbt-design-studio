@@ -152,7 +152,6 @@ fn shell_button(
 ///|
 fn render_workspace(m : StudioModel) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
   let preview_ds = m.snapshot.design
-  sync_press_fx(preview_ds)
   // Web keeps all three `#view-*` regions in the DOM and toggles `hidden`.
   // Native: the inactive tab bodies are parked (`keep_alive`), so switching
   // back revives the existing widgets instead of rebuilding ~1k views.

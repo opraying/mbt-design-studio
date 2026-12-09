@@ -52,6 +52,7 @@ pub(all) struct FillSolverInfo {
   wcag : Double
   apca : Double
   adjusted : Bool
+  wcag21_picks_black : Bool
 }
 
 pub(all) struct HueRamp {

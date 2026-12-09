@@ -544,11 +544,11 @@ fn render_agent_workbench(
               class="text-sm font-semibold text-foreground truncate",
             ),
             @UiNative.box(
-              class="flex flex-row items-center h-6 px-2 rounded-full bg-panel border border-border-soft",
+              class="flex flex-row items-center h-6 px-2 shrink-0 rounded-full bg-panel border border-border-soft",
               [
-                @UiNative.paragraph(
+                @UiNative.label(
                   "herdr/moonbit-migration",
-                  class="text-xs font-mono text-muted-foreground",
+                  class="text-xs font-mono text-muted-foreground whitespace-nowrap",
                 ),
               ],
             ),
@@ -1125,6 +1125,7 @@ fn render_showcase_tab(
     class="relative flex flex-col gap-6",
     testid="tab-content-showcase",
     [
+      preview_canvas("showcase"),
       @UiNative.box(
         class="rounded-(--radius-card) border border-border overflow-hidden bg-window shadow-2xl flex flex-col",
         [
@@ -1237,6 +1238,7 @@ fn render_showcase_tab(
           ),
         ],
       ),
+      preview_texture("showcase"),
     ],
   )
 }

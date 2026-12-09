@@ -281,12 +281,37 @@ fn main {
   )
   let window = @UiAppKit.make_vibrant_window(
     title="Color System Studio v3 — UiNative + UiKit",
-    width=1420.0,
-    height=920.0,
+    // The Web reference is reviewed in a 1478 x 945 viewport: the same
+    // content width keeps wrapping rows (Buttons & Badges) identical.
+    width=1478.0,
+    height=945.0,
     min_width=1024.0,
     min_height=640.0,
     chromeless=true,
+    // Captures are taken at the reference size even on a smaller display.
+    fit_screen=screenshot_path is None,
   )
+  if screenshot_path is Some(_) {
+    // AppKit clamps a window to the screen it is shown on: capture on the
+    // widest display so the reference width survives a portrait main screen.
+    let mut widest : @AppKit.NSScreen? = None
+    for sc in @AppKit.NSScreen::all_screens() {
+      if widest is Some(w) && w.frame().size.width >= sc.frame().size.width {
+        continue
+      }
+      widest = Some(sc)
+    }
+    if widest is Some(sc) {
+      let vf = sc.visible_frame()
+      let sz = window.frame().size
+      window.set_frame_origin(
+        @CoreFoundation.CGPoint::new(
+          vf.origin.x + ((vf.size.width - sz.width) / 2.0).max(0.0),
+          vf.origin.y + ((vf.size.height - sz.height) / 2.0).max(0.0),
+        ),
+      )
+    }
+  }
   let hub = @UiNative.DeviceHub::new()
   @StudioApp.set_studio_clock(now_ms)
   let (surface, root) = @UiAppKit.mount_window(

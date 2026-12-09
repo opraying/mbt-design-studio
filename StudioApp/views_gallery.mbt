@@ -23,30 +23,9 @@ let gal_section_cls : String = "p-6 rounded-(--radius-card) bg-card text-card-fo
 ///|
 /// Web: `enabled:hover:[translate:var(--lift-x)_var(--lift-y)]
 /// enabled:active:[translate:var(--press-x)_var(--press-y)]
-/// enabled:active:[scale:var(--press-scale)]`. The four offsets are theme
-/// *numbers* (emitted to CSS, but not reachable through `resolve_var`), so the
-/// native tree gets them as literals for the design being rendered.
-let gal_press_fx : Ref[String] = Ref("")
-
-///|
-fn sync_press_fx(design : @TailwindTokens.DesignSystemSpec) -> Unit {
-  let n = design.tokens.numbers
-  let px = fn(k : String) { "\{n.get(k).unwrap_or(0.0)}px" }
-  let scale = design.resolve_var("--press-scale").unwrap_or("1")
-  let out = StringBuilder()
-  if n.get("lift-x").unwrap_or(0.0) != 0.0 ||
-    n.get("lift-y").unwrap_or(0.0) != 0.0 {
-    out.write_string(" hover:[translate:\{px("lift-x")}_\{px("lift-y")}]")
-  }
-  if n.get("press-x").unwrap_or(0.0) != 0.0 ||
-    n.get("press-y").unwrap_or(0.0) != 0.0 {
-    out.write_string(" active:[translate:\{px("press-x")}_\{px("press-y")}]")
-  }
-  if scale != "1" {
-    out.write_string(" active:[scale:\{scale}]")
-  }
-  gal_press_fx.val = out.to_string()
-}
+/// enabled:active:[scale:var(--press-scale)]`. Disabled buttons simply do not
+/// get the classes (the native tree has no `enabled:` variant).
+let gal_press_fx : String = " hover:[translate:var(--lift-x)_var(--lift-y)] active:[translate:var(--press-x)_var(--press-y)] active:[scale:var(--press-scale)]"
 
 ///|
 let gal_eyebrow_cls : String = "text-xs font-semibold uppercase tracking-widest text-text-accent"
@@ -255,7 +234,7 @@ fn gal_btn(
       )
   }
   // Web: `enabled:hover:[translate:…] enabled:active:[translate:…] enabled:active:[scale:…]`.
-  let state = if disabled { " opacity-50" } else { gal_press_fx.val }
+  let state = if disabled { " opacity-50" } else { gal_press_fx }
   let label_cls = "\{text_size} \{fg} \{gal_label_fx}"
   let children : Array[@Ui.ViewNode[StudioMsg, @Ui.NoEnv]] = [
     gal_t(text, label_cls),
@@ -507,6 +486,8 @@ fn gal_hero(
       "fill adjusted"
     } else if dark_ink {
       "light fill · dark ink"
+    } else if f.wcag21_picks_black {
+      "white kept"
     } else {
       "unchanged"
     }
@@ -539,12 +520,12 @@ fn gal_hero(
           ),
           if f.adjusted {
             @UiNative.box(
-              class="self-start w-max px-1.5 py-0.5 rounded-full bg-success-soft border border-success",
+              class="self-start max-w-full px-1.5 py-0.5 rounded-full bg-success-soft border border-success",
               [gal_t(tag, "text-[10px] font-semibold whitespace-nowrap")],
             )
           } else {
             @UiNative.box(
-              class="self-start w-max px-1.5 py-0.5 rounded-full bg-card border border-border",
+              class="self-start max-w-full px-1.5 py-0.5 rounded-full bg-card border border-border",
               [
                 gal_t(
                   tag, "text-[10px] font-semibold text-muted-foreground whitespace-nowrap",
@@ -1079,7 +1060,7 @@ fn gal_elevation(
     @UiNative.box(
       class="h-20 rounded-(--radius-card) bg-card \{cls} flex flex-col items-center justify-center gap-0.5",
       [
-        gal_p(name, "text-sm font-semibold"),
+        gal_t(name, "text-sm font-semibold whitespace-nowrap"),
         gal_t(note, "text-xs text-muted-foreground"),
       ],
     )
@@ -2301,6 +2282,7 @@ fn render_gallery_tab(
     class="relative flex flex-col gap-6 font-sans",
     testid="tab-content-gallery",
     [
+      preview_canvas("gallery"),
       gal_hero(m, ds),
       @UiNative.box(class="grid grid-cols-1 xl:grid-cols-2 gap-6", [
         gal_buttons(),
@@ -2318,6 +2300,34 @@ fn render_gallery_tab(
       ]),
       gal_cards(),
       gal_table(m),
+      preview_texture("gallery"),
     ],
+  )
+}
+
+///|
+/// Web: `<div aria-hidden class="pointer-events-none absolute -inset-3 -z-10
+/// [overflow:clip] rounded-(--radius-card)"><div class="sticky top-0 h-screen
+/// [background-image:var(--canvas-image)]"></div></div>`. The sticky,
+/// viewport-high inner box is `background-attachment: fixed` natively; first
+/// child, so it paints under the sections.
+fn preview_canvas(scope : String) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
+  @UiNative.box(
+    testid="\{scope}-canvas",
+    class="pointer-events-none absolute -inset-3 overflow-hidden rounded-(--radius-card) [background-image:var(--canvas-image)] [background-attachment:fixed]",
+    [],
+  )
+}
+
+///|
+/// Web: `<div aria-hidden class="pointer-events-none absolute -inset-3 z-10
+/// [background-image:var(--texture-image)] [background-size:var(--texture-size)]
+/// [opacity:var(--texture-opacity)] [mix-blend-mode:var(--texture-blend)]">`.
+/// Last child, so it paints over the sections without taking their clicks.
+fn preview_texture(scope : String) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
+  @UiNative.box(
+    testid="\{scope}-texture",
+    class="pointer-events-none absolute -inset-3 [background-image:var(--texture-image)] [background-size:var(--texture-size)] [opacity:var(--texture-opacity)] [mix-blend-mode:var(--texture-blend)]",
+    [],
   )
 }

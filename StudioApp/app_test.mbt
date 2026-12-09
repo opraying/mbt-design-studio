@@ -276,3 +276,54 @@ test "Signature Style pointer feedback: lift / press offsets and press scale rea
   )
   assert_eq(design.resolve_var("--label-weight"), Some("400"))
 }
+
+///|
+test "Ambient canvas, texture overlay and the solver's white-kept tag reach the preview" {
+  let probe = fn(
+    preset_id : String,
+    tab : @StudioApp.StudioTab,
+    scope : String,
+  ) {
+    let hub = @UiNative.DeviceHub::new()
+    let comp = @StudioApp.studio_app_with(hub, preset_id~, tab~)
+    let host = @UiNativeTesting.MockNativeHost::new()
+    let root = @UiNativeReconciler.mount_root(
+      host.host_ops(),
+      comp,
+      (),
+      device=hub,
+    )
+    let canvas = host
+      .visuals_of(host.node_by_testid("\{scope}-canvas").unwrap())
+      .unwrap()
+    let texture = host
+      .visuals_of(host.node_by_testid("\{scope}-texture").unwrap())
+      .unwrap()
+    let fills = root.model().snapshot.fills
+    root.dispose()
+    (canvas, texture, fills)
+  }
+  // Apple HIG: a multi-layer ambient canvas pinned to the viewport; no texture.
+  let (canvas, texture, fills) = probe("cupertino-glass", Gallery, "gallery")
+  let paint = canvas.view.background_paint.unwrap()
+  assert_true(paint.layers.length() >= 2)
+  assert_true(paint.fixed)
+  assert_true(canvas.view.pointer_events is Some(None_))
+  assert_true(texture.view.pointer_events is Some(None_))
+  assert_true(texture.view.background_paint is None)
+  // White on the HIG accent / danger seeds is kept although a WCAG 2.1 ratio
+  // race would have flipped to black.
+  for name in ["Accent", "Danger"] {
+    let f = fills.iter().find_first(fn(f) { f.name == name }).unwrap()
+    assert_true(!f.adjusted && f.wcag21_picks_black)
+    assert_eq(f.on_hex.to_upper(), "#FFFFFF")
+  }
+  // Cartridge halftone and Tokyo scanlines are repeating tiles with a blend.
+  let (_, texture, _) = probe("joyful-tactile", Gallery, "gallery")
+  let halftone = texture.view.background_paint.unwrap()
+  assert_true(halftone.size is Some(_))
+  let (_, texture, _) = probe("vaporwave-pixel", Showcase, "showcase")
+  let scan = texture.view.background_paint.unwrap()
+  assert_true(scan.layers.length() >= 1)
+  assert_true(texture.view.opacity < 1.0)
+}
