@@ -1,0 +1,24 @@
+import {
+  "opraying/colors/Colors",
+  "opraying/colors/ColorsDesign",
+  "opraying/tailwind/Tailwind",
+  "opraying/tailwind/TailwindTokens",
+  "moonbitlang/core/json",
+}
+
+options(
+  link: {
+    "js": {
+      "exports": [
+        "compute_studio_json",
+        "compile_tailwind_css_json",
+        "inspect_color_json",
+        "family_presets_json",
+        "style_presets_json",
+      ],
+      "format": "esm",
+    },
+  },
+)
+
+supported_targets = "native+js"

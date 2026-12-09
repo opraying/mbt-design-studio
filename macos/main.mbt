@@ -326,7 +326,7 @@ fn main {
   )
   let window = @UiAppKit.make_vibrant_window(
     title="Color System Studio v3 — UiNative + UiKit",
-    // The Web reference is reviewed in a 1478 x 945 viewport: the same
+    // ColorStudio is reviewed in a 1478 x 945 viewport: the same
     // content width keeps wrapping rows (Buttons & Badges) identical.
     width=1478.0,
     height=945.0,

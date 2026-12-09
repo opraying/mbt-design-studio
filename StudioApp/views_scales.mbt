@@ -1,6 +1,6 @@
 ///|
-/// Tab 1 (`Color System & Scales`): 1:1 port of the Web "Color System Studio v3"
-/// `#view-system` markup (index.html lines 431-643 + the JS-rendered parts):
+/// Tab 1 (`Color System & Scales`): 1:1 port of `ColorStudio/index.html`
+/// `#view-system` (lines 431-643 + the JS-rendered parts):
 /// 1. Perceptual Lightness: Naive HSL vs OKLCH step-500 strips + L* ramp charts
 /// 2. Multi-Hue Accessible Palette (50–900) (+ native inline Swatch Inspector)
 /// 3. Accent 10×10 Pairing Matrix (WCAG / APCA)

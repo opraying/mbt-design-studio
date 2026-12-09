@@ -1,0 +1,21 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "opraying/design-studio/ColorStudio"
+
+// Values
+pub fn compile_tailwind_css_json(String, String, String) -> String
+
+pub fn compute_studio_json(String) -> String
+
+pub fn family_presets_json() -> String
+
+pub fn inspect_color_json(String, String, String, Double) -> String
+
+pub fn style_presets_json() -> String
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits

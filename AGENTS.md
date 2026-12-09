@@ -10,6 +10,7 @@
 | `StudioApp/` | Application shell (`native+js`) |
 | `web/` | Browser DOM runner |
 | `macos/` | AppKit runner, including `--smoke` |
+| `ColorStudio/` | Web color studio (DOM + Tailwind class contract). Reference for the ui-native app; not a CI target |
 | `scripts/` | `ci.sh`, `check-fmt.sh`, `build-web.sh` |
 | `README.md`, `CHANGELOG.md` | Introduction and release notes |
 
@@ -17,7 +18,8 @@
 
 - **Core stays portable**: `StudioCore` and `StudioApp` must pass `native` and `js` with no platform FFI.
 - **Runners stay thin**: `web/` and `macos/` mount the same app. Do not fork studio logic into a runner.
-- **Generated bundle is not source**: `web/studio-web.js` comes from `./scripts/build-web.sh` and is gitignored.
+- **ColorStudio stays the web reference**: `ColorStudio` is the browser HTML contract. Do not port product behavior back into it, and do not add it to `ci.sh`.
+- **Generated bundle is not source**: `web/studio-web.js` comes from `./scripts/build-web.sh`. `ColorStudio/studio.mjs` comes from `ColorStudio/build.sh`. Both are gitignored.
 - **Single-process checking & loop bans**: Run `./scripts/ci.sh` once. Do not loop `moon check` per package and do not delete `_build` first.
 - **No machine-local paths or credentials**: Resolve `MOON_HOME` from the environment. Do not commit a user-specific path.
 

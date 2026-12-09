@@ -8,3 +8,4 @@ vendor/
 .DS_Store
 *.log
 web/studio-web.js
+ColorStudio/studio.mjs

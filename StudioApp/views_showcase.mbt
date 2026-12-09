@@ -1,7 +1,7 @@
 ///|
 /// Tab 3 ("App Showcase"): framed app window hosting the HOLT / Codex-style
 /// agent workbench and the cloud dashboard. The structure and class strings
-/// mirror the Web reference markup ("view-app" in color-system-studio) 1:1;
+/// mirror the Web reference markup ("view-app" in ColorStudio) 1:1;
 /// Web-only state selectors ("in-data-[win=inactive]:", "data-[sel=on]:",
 /// accordion grid-rows trick) are expressed as model-driven conditionals.
 

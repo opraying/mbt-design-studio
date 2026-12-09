@@ -1,6 +1,6 @@
 ///|
-/// Left Inspector Rail: a 1:1 port of the Web "Color System Studio v3" <aside>
-/// (index.html lines 53-382 plus the JS-rendered dynamic rows), expressed with
+/// Left Inspector Rail: a 1:1 port of the `ColorStudio/index.html` <aside>
+/// (lines 53-382 plus the JS-rendered dynamic rows), expressed with
 /// plain `@UiNative` primitives carrying the Web's Tailwind class strings.
 
 ///|

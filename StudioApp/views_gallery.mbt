@@ -1,6 +1,6 @@
 ///|
-/// Tab 2 (`Components Gallery`): 1:1 port of the Web "Color System Studio v3"
-/// Components Gallery markup (index.html view 2). Every class string below is the
+/// Tab 2 (`Components Gallery`): 1:1 port of `ColorStudio/index.html`
+/// view 2. Every class string below is the
 /// Web's Tailwind class string, with only the native flex-direction default made
 /// explicit (`flex flex-row`) and Web-only mechanics (transitions, cursors,
 /// data-attribute variants) resolved into model-driven conditionals.

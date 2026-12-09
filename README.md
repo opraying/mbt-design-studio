@@ -8,6 +8,7 @@ Cross-platform **Design System Studio** built cleanly on `opraying/ui`, `oprayin
 - **`StudioApp/`** (`native+js`, zero FFI): Pure `@Ui` + `@UiNative` + `@UiKit` application shell with scoped `DesignSystemSpec` preview isolation (`@UiNative.theme_scope("preview", ...)`).
 - **`web/`** (`js`): Browser DOM runner via `@UiNativeDom.mount`.
 - **`macos/`** (`native`): Native macOS AppKit runner via `@UiAppKit.mount_window` (zero JS engine), with `--smoke` verification mode.
+- **`ColorStudio/`**: Browser color studio kept as the web markup and Tailwind class reference. Rebuild with `./ColorStudio/build.sh`. Not part of CI.
 
 ## Commands
 
