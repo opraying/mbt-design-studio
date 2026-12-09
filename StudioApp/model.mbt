@@ -66,6 +66,9 @@ pub(all) struct StudioModel {
   showcase_invite_email : String
   toast_title : String
   toast_text : String
+  /// Bumped by `JumpToExport`: the workspace scrolls to the end (Section 7) each
+  /// time it changes. `0` = never requested.
+  export_jump : Int32
   studio_dark : Bool
 }
 
@@ -308,6 +311,7 @@ pub fn studio_app_with(
         showcase_invite_email: "mara@opraying.dev",
         toast_title: "Clipboard",
         toast_text: "",
+        export_jump: 0,
         studio_dark: false,
       })
     },
@@ -597,6 +601,7 @@ pub fn studio_app_with(
           ctx.set({
             ..m,
             active_tab: Scales,
+            export_jump: m.export_jump + 1,
             toast_title: "Export & Share",
             toast_text: "Section 7 ready below — Copy MoonBit Spec or DesignSystemSpec JSON",
           })

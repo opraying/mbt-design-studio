@@ -67,6 +67,7 @@ pub(all) struct StudioModel {
   showcase_invite_email : String
   toast_title : String
   toast_text : String
+  export_jump : Int32
   studio_dark : Bool
 }
 

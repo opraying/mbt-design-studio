@@ -943,9 +943,18 @@ fn gal_typography(
           base_lh * m.config.type_scale * m.config.type_leading,
         )
     }
+    // Web parent: `divide-y divide-border-soft` (`> :not(:first-child)` gets
+    // a top hairline). Child selectors are not resolved natively, so each row
+    // after the first carries the equivalent border itself.
+    let divide = if rows.is_empty() {
+      ""
+    } else {
+      " border-t border-border-soft"
+    }
     rows.push(
       @UiNative.box(
-        class="grid grid-cols-[76px_1fr] sm:grid-cols-[76px_1fr_auto] items-baseline gap-4 py-3 min-w-0",
+        class="grid grid-cols-[76px_1fr] sm:grid-cols-[76px_1fr_auto] items-baseline gap-4 py-3 min-w-0" +
+          divide,
         [
           gal_t(
             "text-" + name,

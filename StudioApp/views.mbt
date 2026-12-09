@@ -144,18 +144,32 @@ fn shell_button(
 ///|
 fn render_workspace(m : StudioModel) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
   let preview_ds = m.snapshot.design
-  let body = match m.active_tab {
-    Scales => render_scales_tab(m, preview_ds)
-    // Web: `#view-components` / `#view-app` are `[data-ds-preview]` regions.
-    Gallery =>
-      @UiNative.theme_scope("preview", class="flex flex-col text-label", [
-        render_gallery_tab(m, preview_ds),
-      ])
-    Showcase =>
-      @UiNative.theme_scope("preview", class="flex flex-col text-label", [
-        render_showcase_tab(m, preview_ds),
-      ])
-  }
+  // Web keeps all three `#view-*` regions in the DOM and toggles `hidden`.
+  // Native: the inactive tab bodies are parked (`keep_alive`), so switching
+  // back revives the existing widgets instead of rebuilding ~1k views.
+  let body = @UiNative.with_keep_alive(
+    match m.active_tab {
+      Scales =>
+        @UiNative.box(class="flex flex-col", key="tab-body-scales", [
+          render_scales_tab(m, preview_ds),
+        ])
+      // Web: `#view-components` / `#view-app` are `[data-ds-preview]` regions.
+      Gallery =>
+        @UiNative.theme_scope(
+          "preview",
+          class="flex flex-col text-label",
+          key="tab-body-gallery",
+          [render_gallery_tab(m, preview_ds)],
+        )
+      Showcase =>
+        @UiNative.theme_scope(
+          "preview",
+          class="flex flex-col text-label",
+          key="tab-body-showcase",
+          [render_showcase_tab(m, preview_ds)],
+        )
+    },
+  )
 
   // Web #view-tabs: the sliding #view-indicator (bg-card shadow-sm) is expressed as the
   // selected tab's own background.
@@ -246,12 +260,24 @@ fn render_workspace(m : StudioModel) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
     body,
   ]
 
+  let workspace_scroll = @UiNative.scroll(
+    class="flex flex-col flex-1 min-w-0 h-full p-8 gap-6 max-w-[1440px] w-full mx-auto",
+    testid="workspace-scroll",
+    children,
+  )
+  // Web: `document.getElementById("export").scrollIntoView()`. Section 7 is the
+  // last block of the Scales view, so that is the end of the scroll range; the
+  // host clamps the offset. The value changes per request so a repeated click
+  // scrolls again after the user has scrolled away.
   let workspace_children : Array[@Ui.ViewNode[StudioMsg, @Ui.NoEnv]] = [
-    @UiNative.scroll(
-      class="flex flex-col flex-1 min-w-0 h-full p-8 gap-6 max-w-[1440px] w-full mx-auto",
-      testid="workspace-scroll",
-      children,
-    ),
+    if m.export_jump > 0 {
+      @UiNative.with_scroll_offset(
+        workspace_scroll,
+        y=1.0e6 + m.export_jump.to_double(),
+      )
+    } else {
+      workspace_scroll
+    },
   ]
 
   if m.gallery_dialog_open {

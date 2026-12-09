@@ -1503,8 +1503,10 @@ fn render_sidebar(m : StudioModel) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
       testid="reset-defaults-btn",
     ),
   ]
+  // `pt-12` (Web: `p-4`): 32pt of native-only clearance for the traffic lights
+  // of the full-size-content window; the rest of the rail keeps the Web padding.
   @UiNative.scroll(
-    class="w-[348px] shrink-0 h-full bg-sidebar text-sidebar-foreground border-r border-border p-4 flex flex-col gap-3",
+    class="w-[348px] shrink-0 h-full bg-sidebar text-sidebar-foreground border-r border-border p-4 pt-12 flex flex-col gap-3",
     testid="inspector-sidebar",
     rail,
   )
