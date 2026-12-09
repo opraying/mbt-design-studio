@@ -7,8 +7,8 @@ if [[ -z "${MOON_HOME:-}" && -d "/Users/kee/Workspace/mbt-platforms/local-regist
 fi
 unset MOON_REGISTRY_API MOONCAKES_REGISTRY
 
-echo "==> 1. Format check"
-moon fmt --check
+echo "==> 1. Format check (scripts/check-fmt.sh)"
+./scripts/check-fmt.sh
 
 echo "==> 2. Interfaces (moon info StudioCore StudioApp)"
 moon info StudioCore StudioApp
