@@ -1,8 +1,9 @@
 ///|
-/// Tab 2 (`Components Gallery`): Complete UiNative + UiKit showcase driven live by
-/// the active `DesignSystemSpec` (Hero Overview, Actions/Badges, Form Controls,
-/// Elevation & Native FX, Typography Scale, Tabs/Accordion/Nav, Overlays/Alerts/Skeleton,
-/// 3 Real Cards row, and Filterable Invoice Table).
+/// Tab 2 (`Components Gallery`): 1:1 port of the Web "Color System Studio v3"
+/// Components Gallery markup (index.html view 2). Every class string below is the
+/// Web's Tailwind class string, with only the native flex-direction default made
+/// explicit (`flex flex-row`) and Web-only mechanics (transitions, cursors,
+/// data-attribute variants) resolved into model-driven conditionals.
 
 ///|
 fn hero_display_title(preset_id : String, fallback : String) -> String {
@@ -17,31 +18,2144 @@ fn hero_display_title(preset_id : String, fallback : String) -> String {
 }
 
 ///|
-fn render_semantic_slot_row(
-  slots : Array[(String, String, String)],
-  start : Int32,
-  end : Int32,
+let gal_section_cls : String = "p-6 rounded-(--radius-card) bg-card text-card-foreground border border-border shadow-(--shadow-card) flex flex-col gap-5 min-w-0"
+
+///|
+let gal_eyebrow_cls : String = "text-xs font-semibold uppercase tracking-widest text-text-accent"
+
+///|
+let gal_caption_cls : String = "text-xs font-semibold uppercase tracking-wider text-muted-foreground"
+
+///|
+let gal_label_fx : String = "[font-weight:var(--label-weight)] [text-transform:var(--label-case)] [letter-spacing:var(--label-tracking)]"
+
+///|
+let gal_field_cls : String = "w-full h-9 px-3 rounded-(--radius-control) bg-field text-foreground border border-input text-sm outline-none placeholder:text-muted-foreground shadow-(--shadow-field) focus:shadow-(--shadow-field-focus) focus:border-field-active"
+
+///|
+fn gal_t(text : String, cls : String) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
+  @UiNative.label(text, class=cls)
+}
+
+///|
+fn gal_p(text : String, cls : String) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
+  @UiNative.paragraph(text, class=cls)
+}
+
+///|
+/// Integer-looking doubles print without a fraction (`4`), others with up to 2 decimals.
+fn gal_num(x : Double) -> String {
+  if x == x.round() {
+    x.to_int().to_string()
+  } else {
+    ((x * 100.0).round() / 100.0).to_string()
+  }
+}
+
+///|
+/// JS `toFixed(digits)` equivalent for non-negative values.
+fn gal_fixed(x : Double, digits : Int32) -> String {
+  let mut p = 1
+  for i = 0; i < digits; i = i + 1 {
+    p = p * 10
+  }
+  let n = (x.abs() * p.to_double()).round().to_int()
+  let whole = n / p
+  let frac = n % p
+  let out = StringBuilder()
+  if x < 0.0 && n > 0 {
+    out.write_char('-')
+  }
+  out.write_string(whole.to_string())
+  if digits > 0 {
+    out.write_char('.')
+    let fs = frac.to_string()
+    for i = fs.length(); i < digits; i = i + 1 {
+      out.write_char('0')
+    }
+    out.write_string(fs)
+  }
+  out.to_string()
+}
+
+///|
+/// `$4,820.00` (en-US, 2 fraction digits) from integer cents.
+fn gal_money(cents : Int32) -> String {
+  let whole = (cents / 100).to_string()
+  let frac = cents % 100
+  let out = StringBuilder()
+  out.write_char('$')
+  let len = whole.length()
+  let mut i = 0
+  for ch in whole {
+    if i > 0 && (len - i) % 3 == 0 {
+      out.write_char(',')
+    }
+    out.write_char(ch)
+    i = i + 1
+  }
+  out.write_char('.')
+  if frac < 10 {
+    out.write_char('0')
+  }
+  out.write_string(frac.to_string())
+  out.to_string()
+}
+
+///|
+fn gal_radius_text(
+  ds : @TailwindTokens.DesignSystemSpec,
+  key : String,
+) -> String {
+  let v = ds.resolve_number("radius-" + key).unwrap_or(0.0)
+  if v >= 9999.0 {
+    "full"
+  } else {
+    gal_num(v) + "px"
+  }
+}
+
+///|
+/// Inline rich text: Web `<p>` with mixed `<code>`/`<strong>` runs. Every word
+/// becomes its own label inside a wrapping baseline row so the paragraph still
+/// wraps; a run that does not end in a space glues to the next run.
+fn gal_rich(
+  cls : String,
+  runs : Array[(String, String)],
 ) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
-  let items : Array[@Ui.ViewNode[StudioMsg, @Ui.NoEnv]] = []
-  for i = start; i < end && i < slots.length(); i = i + 1 {
-    let (name, hex, on_hex) = slots[i]
-    items.push(
+  let nodes : Array[@Ui.ViewNode[StudioMsg, @Ui.NoEnv]] = []
+  for run in runs {
+    let (text, run_cls) = run
+    let glue = !text.has_suffix(" ")
+    let words : Array[String] = []
+    for w in text.split(" ") {
+      let s = w.to_owned()
+      if !s.is_empty() {
+        words.push(s)
+      }
+    }
+    for i = 0; i < words.length(); i = i + 1 {
+      let last = i == words.length() - 1
+      nodes.push(
+        gal_t(words[i], if last && glue { run_cls } else { run_cls + " mr-1" }),
+      )
+    }
+  }
+  @UiNative.box(
+    class="w-full flex flex-row flex-wrap items-start " + cls,
+    nodes,
+  )
+}
+
+///|
+/// Web section header: eyebrow + `h2` + description (+ optional trailing summary chip).
+fn gal_head(
+  eyebrow : String,
+  title : String,
+  desc : Array[(String, String)],
+  trailing : Array[@Ui.ViewNode[StudioMsg, @Ui.NoEnv]],
+) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
+  let children : Array[@Ui.ViewNode[StudioMsg, @Ui.NoEnv]] = [
+    @UiNative.box(class="min-w-0 flex flex-col gap-1", [
+      gal_t(eyebrow, gal_eyebrow_cls),
+      gal_t(title, "text-xl font-semibold tracking-tight font-display"),
+      gal_rich("max-w-prose", desc),
+    ]),
+  ]
+  for t in trailing {
+    children.push(t)
+  }
+  @UiNative.box(
+    class="flex flex-row flex-wrap items-start justify-between gap-3",
+    children,
+  )
+}
+
+///|
+/// Web `UI.pvChip` summary pill.
+fn gal_chip(text : String) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
+  @UiNative.box(
+    class="inline-flex flex-row items-center h-7 px-3 rounded-full bg-panel border border-border-soft",
+    [gal_t(text, "text-xs font-mono text-muted-foreground")],
+  )
+}
+
+///|
+/// Web button recipe (`h-9 px-4 text-sm bg-primary ...`): `tone` is one of
+/// primary/secondary/outline/ghost/destructive/success/warning/info and `size`
+/// one of sm/md/lg/icon/icon-ghost.
+fn gal_btn(
+  text : String,
+  tone~ : String = "primary",
+  size~ : String = "md",
+  on_press? : StudioMsg,
+  disabled~ : Bool = false,
+  extra~ : String = "",
+  trailing~ : String = "",
+  testid? : String,
+) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
+  let (size_cls, text_size) = match size {
+    "sm" => ("h-7 px-3", "text-xs")
+    "lg" => ("h-11 px-6", "text-base")
+    "icon" => ("w-9 h-9", "text-base")
+    _ => ("h-9 px-4", "text-sm")
+  }
+  let solid = "border-0 shadow-(--shadow-control) hover:shadow-(--shadow-control-hover) active:shadow-(--shadow-control-pressed) hover:[filter:var(--hover-filter)]"
+  let (tone_cls, fg) = match tone {
+    "secondary" =>
+      (
+        "bg-secondary text-secondary-foreground border border-border shadow-(--shadow-control) hover:shadow-(--shadow-control-hover) active:shadow-(--shadow-control-pressed) [--tw-shadow-color:var(--color-secondary-edge)] hover:bg-hover",
+        "text-secondary-foreground",
+      )
+    "outline" =>
+      (
+        "bg-transparent text-foreground border border-border hover:bg-hover", "text-foreground",
+      )
+    "ghost" =>
+      (
+        "bg-transparent text-foreground border-0 hover:bg-hover", "text-foreground",
+      )
+    "destructive" | "success" | "warning" | "info" =>
+      (
+        "bg-\{tone} text-\{tone}-foreground \{solid} [--tw-shadow-color:var(--color-\{tone}-edge)]",
+        "text-\{tone}-foreground",
+      )
+    _ =>
+      (
+        "bg-primary text-primary-foreground \{solid} [--tw-shadow-color:var(--color-primary-edge)]",
+        "text-primary-foreground",
+      )
+  }
+  let state = if disabled { " opacity-50" } else { "" }
+  let label_cls = "\{text_size} \{fg} \{gal_label_fx}"
+  let children : Array[@Ui.ViewNode[StudioMsg, @Ui.NoEnv]] = [
+    gal_t(text, label_cls),
+  ]
+  if !trailing.is_empty() {
+    children.push(gal_t(trailing, label_cls))
+  }
+  let press : StudioMsg? = if disabled { None } else { on_press }
+  @UiNative.box(
+    class="inline-flex flex-row items-center justify-center gap-2 rounded-(--radius-control) \{size_cls} \{text_size} \{tone_cls}\{state} \{extra}",
+    on_press?=press,
+    testid?,
+    children,
+  )
+}
+
+///|
+/// Web solid badge (`h-6 px-2.5 rounded-full bg-* text-*-foreground`).
+fn gal_badge(
+  text : String,
+  tone : String,
+) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
+  @UiNative.box(
+    class="inline-flex flex-row items-center h-6 px-2.5 rounded-full bg-\{tone} text-\{tone}-foreground shadow-(--shadow-2xs) [--tw-shadow-color:var(--color-\{tone}-edge)]",
+    [
+      gal_t(
+        text,
+        "text-xs font-semibold text-\{tone}-foreground [text-transform:var(--label-case)] [letter-spacing:var(--label-tracking)]",
+      ),
+    ],
+  )
+}
+
+///|
+/// Web soft status pill with a leading dot (`UI.pvPill_*` / "Healthy" badges).
+fn gal_status(
+  text : String,
+  tone : String,
+  extra~ : String = "",
+) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
+  @UiNative.box(
+    class="inline-flex flex-row items-center gap-1.5 h-6 px-2.5 rounded-full bg-\{tone}-soft text-foreground border border-\{tone} \{extra}",
+    [
+      @UiNative.box(class="w-1.5 h-1.5 rounded-full bg-\{tone} shrink-0", []),
+      gal_t(text, "text-xs font-medium text-foreground whitespace-nowrap"),
+    ],
+  )
+}
+
+///|
+/// Web checkbox mark (`w-4 h-4 rounded-sm border border-input bg-field`, `data-chk` on/off).
+fn gal_check_mark(checked : Bool) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
+  if checked {
+    @UiNative.box(
+      class="w-4 h-4 rounded-sm border border-primary bg-primary inline-flex flex-row items-center justify-center shrink-0",
+      [
+        gal_t(
+          "✓", "text-[10px] leading-none font-bold text-primary-foreground",
+        ),
+      ],
+    )
+  } else {
+    @UiNative.box(
+      class="w-4 h-4 rounded-sm border border-input bg-field inline-flex flex-row items-center justify-center shrink-0",
+      [],
+    )
+  }
+}
+
+///|
+fn gal_checkbox(
+  label : String,
+  checked : Bool,
+  on_press : StudioMsg,
+  testid? : String,
+) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
+  @UiNative.box(
+    class="inline-flex flex-row items-center gap-2.5 bg-transparent border-0 p-0 rounded-sm",
+    on_press~,
+    testid?,
+    [gal_check_mark(checked), gal_t(label, "text-sm text-foreground text-left")],
+  )
+}
+
+///|
+fn gal_radio(
+  label : String,
+  checked : Bool,
+  on_press : StudioMsg,
+) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
+  let ring = if checked { "border-primary" } else { "border-input" }
+  let dot : Array[@Ui.ViewNode[StudioMsg, @Ui.NoEnv]] = if checked {
+    [@UiNative.box(class="w-2 h-2 rounded-full bg-primary", [])]
+  } else {
+    []
+  }
+  @UiNative.box(
+    class="inline-flex flex-row items-center gap-2.5 bg-transparent border-0 p-0 rounded-sm",
+    on_press~,
+    [
       @UiNative.box(
-        class="flex-1 min-w-0 h-12 px-1 py-1 rounded-(--radius-control) bg-[\{hex}] text-[\{on_hex}] border border-border-soft flex flex-col justify-between",
+        class="w-4 h-4 rounded-full border \{ring} bg-field inline-flex flex-row items-center justify-center shrink-0",
+        dot,
+      ),
+      gal_t(label, "text-sm text-foreground text-left"),
+    ],
+  )
+}
+
+///|
+/// Web switch (`w-10 h-6 rounded-full p-0.5 bg-raised data-[sw=on]:bg-primary`).
+fn gal_switch(
+  checked : Bool,
+  on_press : StudioMsg,
+  testid? : String,
+) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
+  let track = if checked { "bg-primary" } else { "bg-raised" }
+  let thumb = if checked { " translate-x-4" } else { "" }
+  @UiNative.box(
+    class="relative inline-flex flex-row items-center w-10 h-6 rounded-full border-0 p-0.5 \{track} shrink-0",
+    on_press~,
+    testid?,
+    [@UiNative.box(class="w-5 h-5 rounded-full bg-card shadow-sm\{thumb}", [])],
+  )
+}
+
+///|
+/// Web switch row panel (title + hint on the left, switch on the right).
+fn gal_switch_row(
+  title : String,
+  hint : String,
+  switch_node : @Ui.ViewNode[StudioMsg, @Ui.NoEnv],
+) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
+  @UiNative.box(
+    class="flex flex-row items-center justify-between gap-3 p-3 rounded-(--radius-panel) bg-panel border border-border-soft",
+    [
+      @UiNative.box(class="flex flex-col min-w-0", [
+        gal_t(title, "text-sm font-medium"),
+        gal_t(hint, "text-xs text-muted-foreground"),
+      ]),
+      switch_node,
+    ],
+  )
+}
+
+///|
+/// SVG `<polyline>` stand-in: round dots laid along every segment, positioned in
+/// percent of the `vw × vh` viewBox inside a `relative` box.
+fn gal_polyline(
+  pts : Array[(Double, Double)],
+  vw : Double,
+  vh : Double,
+  step : Double,
+  dot_cls : String,
+) -> Array[@Ui.ViewNode[StudioMsg, @Ui.NoEnv]] {
+  let out : Array[@Ui.ViewNode[StudioMsg, @Ui.NoEnv]] = []
+  for i = 0; i + 1 < pts.length(); i = i + 1 {
+    let (x0, y0) = pts[i]
+    let (x1, y1) = pts[i + 1]
+    let dx = x1 - x0
+    let dy = y1 - y0
+    let len = (dx * dx + dy * dy).sqrt()
+    let n = (len / step).ceil().to_int().max(1)
+    for j = 0; j < n; j = j + 1 {
+      let t = j.to_double() / n.to_double()
+      let x = (x0 + dx * t) * 100.0 / vw
+      let y = (y0 + dy * t) * 100.0 / vh
+      out.push(
+        @UiNative.box(
+          class="absolute left-[\{gal_fixed(x, 2)}%] top-[\{gal_fixed(y, 2)}%] \{dot_cls}",
+          [],
+        ),
+      )
+    }
+  }
+  out
+}
+
+///|
+/// Web lines 651-678: overview / hero card.
+fn gal_hero(
+  m : StudioModel,
+  ds : @TailwindTokens.DesignSystemSpec,
+) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
+  let snap = m.snapshot
+  let mode = if m.config.is_dark { "dark" } else { "light" }
+  let target_label = match m.config.target.name().to_lower() {
+    "soft" => "Soft"
+    other => other.to_upper()
+  }
+  let dur = fn(k : String, fallback : Double) -> String {
+    gal_num(ds.tokens.durations.get(k).unwrap_or(fallback).round())
+  }
+  let pinned = m.config.pinned_slots.length()
+  let chips = [
+    gal_chip(
+      mode +
+      " · " +
+      target_label +
+      (if m.config.enforce_wcag { "" } else { " raw" }),
+    ),
+    gal_chip(gal_num(m.config.shape.spacing_unit) + "px grid"),
+    gal_chip(
+      "\{m.config.shape.radius_style.name()} · \{m.config.shape.corner_curve.name()}",
+    ),
+    gal_chip("type ×" + gal_fixed(m.config.type_scale, 2)),
+    gal_chip(
+      "\{dur("fast", 150.0)} / \{dur("normal", 250.0)} / \{dur("slow", 400.0)}ms",
+    ),
+    gal_chip(
+      if pinned > 0 {
+        "\{pinned} slots pinned"
+      } else {
+        "solver-driven palette"
+      },
+    ),
+  ]
+
+  let slots : Array[@Ui.ViewNode[StudioMsg, @Ui.NoEnv]] = []
+  for slot in snap.semantic_slots {
+    let (name, hex, on_hex) = slot
+    let shown = if m.config.pinned_slots.contains(name) {
+      "◆ " + name
+    } else {
+      name
+    }
+    slots.push(
+      @UiNative.box(
+        class="flex flex-col justify-end h-16 p-2 rounded-(--radius-control) border border-border-soft text-left min-w-0 hover:-translate-y-0.5 bg-[\{hex}] text-[\{on_hex}]",
+        tooltip="\{name} · \{hex.to_upper()}",
         [
-          @UiNative.label(
-            name,
-            class="text-[9px] font-semibold text-[\{on_hex}] truncate",
+          gal_t(
+            shown,
+            "text-[10px] font-semibold truncate leading-tight text-[\{on_hex}]",
           ),
-          @UiNative.label(
-            hex,
-            class="text-[9px] font-mono text-[\{on_hex}] opacity-80 truncate",
+          gal_t(
+            hex.to_upper(),
+            "text-[10px] font-mono opacity-80 truncate leading-tight text-[\{on_hex}]",
           ),
         ],
       ),
     )
   }
-  @UiNative.box(class="w-full flex flex-row gap-2", items)
+
+  let fills : Array[@Ui.ViewNode[StudioMsg, @Ui.NoEnv]] = []
+  for f in snap.fills {
+    let dark_ink = f.on_hex.to_upper() != "#FFFFFF"
+    let tag = if f.adjusted {
+      "fill adjusted"
+    } else if dark_ink {
+      "light fill · dark ink"
+    } else {
+      "unchanged"
+    }
+    let dot = "w-3.5 h-3.5 rounded-full border border-border-soft shrink-0 inline-block"
+    fills.push(
+      @UiNative.box(
+        class="flex flex-col gap-2 p-2.5 rounded-(--radius-panel) bg-panel border border-border-soft min-w-0",
+        [
+          @UiNative.box(
+            class="h-9 rounded-(--radius-control) inline-flex flex-row items-center justify-center shadow-(--shadow-control) bg-[\{f.fill_hex}] text-[\{f.on_hex}]",
+            [
+              gal_t(
+                f.name,
+                "text-sm font-semibold capitalize text-[\{f.on_hex}]",
+              ),
+            ],
+          ),
+          @UiNative.box(class="flex flex-row items-center gap-1 min-w-0", [
+            @UiNative.box(class="\{dot} bg-[\{f.seed_hex}]", []),
+            gal_t("→", "text-[10px] font-mono text-muted-foreground"),
+            @UiNative.box(class="\{dot} bg-[\{f.fill_hex}]", []),
+            gal_t(
+              f.fill_hex.to_upper(),
+              "text-[10px] font-mono text-muted-foreground truncate",
+            ),
+          ]),
+          gal_t(
+            "\{gal_fixed(f.wcag, 2)}:1 · Lc \{f.apca.abs().round().to_int()}",
+            "text-[10px] font-mono text-muted-foreground leading-tight truncate",
+          ),
+          if f.adjusted {
+            @UiNative.box(
+              class="self-start px-1.5 py-0.5 rounded-full bg-success-soft border border-success",
+              [gal_t(tag, "text-[10px] font-semibold whitespace-nowrap")],
+            )
+          } else {
+            @UiNative.box(
+              class="self-start px-1.5 py-0.5 rounded-full bg-card border border-border",
+              [
+                gal_t(
+                  tag, "text-[10px] font-semibold text-muted-foreground whitespace-nowrap",
+                ),
+              ],
+            )
+          },
+        ],
+      ),
+    )
+  }
+
+  let body = "text-base text-muted-foreground"
+  let code = "font-mono text-sm leading-6 text-foreground"
+  @UiNative.box(
+    class="relative overflow-hidden p-7 rounded-(--radius-card) bg-card text-card-foreground border border-border shadow-(--shadow-card) grid grid-cols-1 xl:grid-cols-12 gap-8 min-w-0",
+    [
+      @UiNative.box(class="xl:col-span-5 flex flex-col gap-4 min-w-0", [
+        gal_t("Design System Program", gal_eyebrow_cls),
+        gal_p(
+          hero_display_title(m.active_preset_id, m.config.name),
+          "text-4xl font-semibold tracking-tight font-display text-balance [text-shadow:var(--display-shadow)] [text-transform:var(--label-case)]",
+        ),
+        gal_rich("max-w-prose", [
+          ("One ", body),
+          ("DesignSystemSpec ", code),
+          (
+            "drives everything below — colors, spacing, radii, corner curve, borders, type, elevation, durations, and springs — compiled live by ",
+            body,
+          ),
+          ("TailwindSheet", code),
+          (".", body),
+        ]),
+        @UiNative.box(class="flex flex-row flex-wrap gap-2", chips),
+        @UiNative.box(class="flex flex-row flex-wrap gap-2 pt-1", [
+          gal_btn("Export to HOLT", on_press=JumpToExport),
+          gal_btn("Open Spring Lab", tone="secondary"),
+        ]),
+      ]),
+      @UiNative.box(class="xl:col-span-7 flex flex-col gap-5 min-w-0", [
+        @UiNative.box(class="flex flex-col gap-2", [
+          @UiNative.box(
+            class="flex flex-row items-center justify-between gap-2",
+            [
+              gal_t("HOLT SemanticPalette", gal_caption_cls),
+              gal_t(mode, "text-xs font-mono text-muted-foreground"),
+            ],
+          ),
+          @UiNative.box(class="grid grid-cols-4 sm:grid-cols-6 gap-2", slots),
+        ]),
+        @UiNative.box(class="flex flex-col gap-2", [
+          @UiNative.box(
+            class="flex flex-row items-center justify-between gap-2",
+            [
+              gal_t("Solid fill solver · APCA + OKLCH", gal_caption_cls),
+              gal_t("seed → fill + on-color", "text-xs text-muted-foreground"),
+            ],
+          ),
+          @UiNative.box(class="grid grid-cols-1 sm:grid-cols-5 gap-2", fills),
+        ]),
+      ]),
+    ],
+  )
+}
+
+///|
+/// Web lines 682-734: Buttons & Badges.
+fn gal_buttons() -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
+  let d = "text-sm text-muted-foreground"
+  @UiNative.box(class=gal_section_cls, [
+    gal_head(
+      "Actions",
+      "Buttons & Badges",
+      [
+        (
+          "Solid fills carry a perceptually chosen on-color; press any button to feel the ",
+          d,
+        ),
+        ("snappy ", "font-mono text-xs leading-5 text-muted-foreground"),
+        ("spring.", d),
+      ],
+      [],
+    ),
+    @UiNative.box(class="flex flex-col gap-4", [
+      @UiNative.box(class="flex flex-row flex-wrap items-center gap-2.5", [
+        gal_btn(
+          "Primary",
+          on_press=GalleryShowToast("Primary", "Primary action triggered"),
+          testid="gallery-primary-btn",
+        ),
+        gal_btn("Secondary", tone="secondary"),
+        gal_btn("Outline", tone="outline"),
+        gal_btn("Ghost", tone="ghost"),
+        gal_btn("Delete", tone="destructive"),
+      ]),
+      @UiNative.box(class="flex flex-row flex-wrap items-center gap-2.5", [
+        gal_btn("✓ Approve", tone="success"),
+        gal_btn("Review", tone="warning"),
+        gal_btn("Details", tone="info"),
+        gal_btn("Disabled", disabled=true),
+        gal_btn("Deploy"),
+      ]),
+      @UiNative.box(class="flex flex-row flex-wrap items-center gap-2.5", [
+        gal_btn("Small", size="sm"),
+        gal_btn("Medium"),
+        gal_btn("Large", size="lg"),
+        gal_btn("＋", tone="secondary", size="icon"),
+        gal_btn("⋯", tone="ghost", size="icon"),
+      ]),
+    ]),
+    @UiNative.box(class="h-px bg-border-soft", []),
+    @UiNative.box(class="flex flex-col gap-3", [
+      gal_t("Badges & status", gal_caption_cls),
+      @UiNative.box(class="flex flex-row flex-wrap items-center gap-2", [
+        gal_badge("Primary", "primary"),
+        gal_badge("Success", "success"),
+        gal_badge("Warning", "warning"),
+        gal_badge("Danger", "destructive"),
+        gal_badge("Info", "info"),
+        @UiNative.box(
+          class="inline-flex flex-row items-center h-6 px-2.5 rounded-full bg-secondary text-secondary-foreground border border-border",
+          [gal_t("Neutral", "text-xs font-semibold text-secondary-foreground")],
+        ),
+      ]),
+      @UiNative.box(class="flex flex-row flex-wrap items-center gap-2", [
+        gal_status("Healthy", "success"),
+        gal_status("Degraded", "warning"),
+        gal_status("Down", "destructive"),
+        gal_status("Syncing", "info"),
+        @UiNative.box(
+          class="inline-flex flex-row items-center h-6 px-1.5 rounded-sm bg-panel text-muted-foreground border border-border",
+          [gal_t("⌘K", "text-xs font-mono text-muted-foreground")],
+        ),
+      ]),
+    ]),
+  ])
+}
+
+///|
+/// Web lines 737-805: Form Controls.
+fn gal_forms(
+  m : StudioModel,
+  ds : @TailwindTokens.DesignSystemSpec,
+) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
+  let d = "text-sm text-muted-foreground"
+  let field_label = "text-sm font-medium text-foreground"
+  let regions = [
+    ("us-east", "us-east · Virginia"),
+    ("eu-west", "eu-west · Dublin"),
+    ("ap-northeast", "ap-northeast · Tokyo"),
+  ]
+  let mut region_label = m.gallery_region
+  for r in regions {
+    if r.0 == m.gallery_region {
+      region_label = r.1
+    }
+  }
+  let region_children : Array[@Ui.ViewNode[StudioMsg, @Ui.NoEnv]] = [
+    @UiNative.box(
+      class=gal_field_cls + " flex flex-row items-center justify-between gap-2",
+      on_press=GalleryToggleRegion,
+      testid="gallery-region-select",
+      [
+        gal_t(region_label, "text-sm text-foreground truncate"),
+        gal_t("⌄", "text-sm text-foreground shrink-0"),
+      ],
+    ),
+  ]
+  if m.gallery_region_open {
+    let opts : Array[@Ui.ViewNode[StudioMsg, @Ui.NoEnv]] = []
+    for r in regions {
+      opts.push(
+        @UiNative.box(
+          class="w-full flex flex-row items-center justify-between gap-6 h-8 px-2.5 rounded-(--radius-control) bg-transparent border-0 hover:bg-hover",
+          on_press=GallerySetRegion(r.0),
+          [gal_t(r.1, "text-sm text-left text-foreground")],
+        ),
+      )
+    }
+    region_children.push(
+      @UiNative.box(
+        class="absolute z-20 top-full left-0 right-0 mt-2 p-1.5 rounded-(--radius-panel) bg-popover text-popover-foreground border border-border shadow-lg flex flex-col",
+        opts,
+      ),
+    )
+  }
+  let step_btn = "w-9 h-9 bg-transparent border-0 hover:bg-hover flex flex-row items-center justify-center"
+  @UiNative.box(class=gal_section_cls, [
+    gal_head(
+      "Inputs",
+      "Form Controls",
+      [
+        ("Fields, selection controls, and a switch whose thumb rides the ", d),
+        ("bouncy ", "font-mono text-xs leading-5 text-muted-foreground"),
+        ("spring. Everything here is live.", d),
+      ],
+      [],
+    ),
+    @UiNative.box(class="grid grid-cols-1 sm:grid-cols-2 gap-4", [
+      @UiNative.box(class="flex flex-col gap-1.5", [
+        gal_t("Workspace name", field_label),
+        @UiNative.text_field(
+          value=m.gallery_input,
+          on_edit=fn(s) { GallerySetInput(s) },
+          class=gal_field_cls,
+          testid="gallery-input",
+        ),
+      ]),
+      @UiNative.box(class="flex flex-col gap-1.5", [
+        gal_t("Region", field_label),
+        @UiNative.box(class="relative", region_children),
+      ]),
+      @UiNative.box(class="flex flex-col gap-1.5", [
+        gal_t("Email", field_label),
+        @UiNative.text_field(
+          value=m.gallery_email,
+          on_edit=fn(s) { GallerySetEmail(s) },
+          class=gal_field_cls,
+        ),
+        gal_p(
+          "Enter a complete address, e.g. design@opraying.dev", "text-xs text-destructive font-normal",
+        ),
+      ]),
+      @UiNative.box(class="flex flex-col gap-1.5", [
+        gal_t("API key", field_label),
+        @UiNative.text_field(
+          value="sk-live-••••••••",
+          on_edit=fn(s) { GallerySetInput(s) },
+          disabled=true,
+          class=gal_field_cls + " opacity-50",
+        ),
+        gal_p(
+          "Managed by your organization.", "text-xs text-muted-foreground font-normal",
+        ),
+      ]),
+    ]),
+    @UiNative.box(class="grid grid-cols-1 sm:grid-cols-2 gap-5", [
+      @UiNative.box(class="flex flex-col gap-3", [
+        gal_t("Checkboxes", gal_caption_cls),
+        gal_checkbox(
+          "Enforce WCAG contrast",
+          m.gallery_checked_wcag,
+          GalleryToggleWcag,
+          testid="gallery-checkbox",
+        ),
+        gal_checkbox(
+          "Ship dark appearance",
+          m.gallery_checked_dark,
+          GalleryToggleDark,
+        ),
+        gal_checkbox(
+          "Use continuous corners",
+          m.gallery_checked_corners,
+          GalleryToggleCorners,
+        ),
+      ]),
+      @UiNative.box(class="flex flex-col gap-3", [
+        gal_t("Radio group", gal_caption_cls),
+        gal_radio(
+          "Compact",
+          m.gallery_radio == "compact",
+          GallerySetRadio("compact"),
+        ),
+        gal_radio(
+          "Comfortable",
+          m.gallery_radio == "comfortable",
+          GallerySetRadio("comfortable"),
+        ),
+        gal_radio(
+          "Spacious",
+          m.gallery_radio == "spacious",
+          GallerySetRadio("spacious"),
+        ),
+      ]),
+    ]),
+    @UiNative.box(class="flex flex-col gap-3", [
+      gal_switch_row(
+        "Reduce motion",
+        "Swap springs for short fades.",
+        gal_switch(m.gallery_switch_motion, GalleryToggleMotion),
+      ),
+      gal_switch_row(
+        "Autosave drafts",
+        "Keeps your work in this browser.",
+        gal_switch(
+          m.gallery_switch_autosave,
+          GalleryToggleAutosave,
+          testid="gallery-switch",
+        ),
+      ),
+    ]),
+    @UiNative.box(class="grid grid-cols-1 sm:grid-cols-2 gap-5 items-end", [
+      @UiNative.box(class="flex flex-col gap-2", [
+        @UiNative.box(class="flex flex-row items-center justify-between", [
+          gal_t("Sampling temperature", field_label),
+          gal_t(
+            gal_fixed(m.gallery_slider / 100.0, 2),
+            "font-mono text-xs text-muted-foreground",
+          ),
+        ]),
+        @UiNative.with_testid(
+          @UiNative.kit_slider(
+            value=m.gallery_slider,
+            min=0.0,
+            max=100.0,
+            step=1.0,
+            label="Sampling temperature",
+            design=ds,
+            on_change=fn(v) { GallerySetSlider(v) },
+          ),
+          "gallery-slider",
+        ),
+      ]),
+      @UiNative.box(class="flex flex-col gap-2", [
+        gal_t("Replicas", "text-sm font-medium"),
+        @UiNative.box(
+          class="inline-flex flex-row items-center self-start rounded-(--radius-control) border border-input bg-field overflow-hidden",
+          [
+            @UiNative.box(class=step_btn, [
+              gal_t("−", "text-base text-foreground"),
+            ]),
+            gal_t(
+              "3", "w-12 text-center text-sm font-mono font-semibold tabular-nums",
+            ),
+            @UiNative.box(class=step_btn, [
+              gal_t("＋", "text-base text-foreground"),
+            ]),
+          ],
+        ),
+      ]),
+    ]),
+  ])
+}
+
+///|
+/// Web lines 809-842: Typography Scale.
+fn gal_typography(
+  m : StudioModel,
+  ds : @TailwindTokens.DesignSystemSpec,
+) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
+  let d = "text-sm text-muted-foreground"
+  let c = "font-mono text-xs leading-5 text-muted-foreground"
+  let ramp = [
+    ("6xl", "text-6xl font-semibold tracking-tighter", 60.0, 60.0),
+    ("5xl", "text-5xl font-semibold tracking-tighter", 48.0, 48.0),
+    ("4xl", "text-4xl font-semibold tracking-tight", 36.0, 40.0),
+    ("3xl", "text-3xl font-semibold tracking-tight", 30.0, 36.0),
+    ("2xl", "text-2xl font-semibold tracking-tight", 24.0, 32.0),
+    ("xl", "text-xl font-medium", 20.0, 28.0),
+    ("lg", "text-lg font-medium", 18.0, 28.0),
+    ("base", "text-base font-normal", 16.0, 24.0),
+    ("sm", "text-sm font-normal", 14.0, 20.0),
+    ("xs", "text-xs font-normal", 12.0, 16.0),
+  ]
+  let rows : Array[@Ui.ViewNode[StudioMsg, @Ui.NoEnv]] = []
+  for r in ramp {
+    let (name, cls, base_size, base_lh) = r
+    let (size, lh) = match ds.tokens.text_scale.get(name) {
+      Some(e) => (e.font_size, e.line_height)
+      None =>
+        (
+          base_size * m.config.type_scale,
+          base_lh * m.config.type_scale * m.config.type_leading,
+        )
+    }
+    rows.push(
+      @UiNative.box(
+        class="grid grid-cols-[76px_1fr] sm:grid-cols-[76px_1fr_auto] items-baseline gap-4 py-3 min-w-0",
+        [
+          gal_t(
+            "text-" + name,
+            "text-xs font-mono font-semibold text-text-accent whitespace-nowrap",
+          ),
+          gal_t(
+            "The quick brown fox jumps",
+            "\{cls} font-display truncate min-w-0",
+          ),
+          gal_t(
+            "\{gal_num(size)}px / \{gal_num(lh)}px",
+            "text-xs font-mono text-muted-foreground whitespace-nowrap",
+          ),
+        ],
+      ),
+    )
+  }
+  let font_name = "text-xs font-mono text-muted-foreground truncate"
+  let panel = "p-5 rounded-(--radius-panel) bg-panel border border-border-soft flex flex-col gap-3"
+  @UiNative.box(class=gal_section_cls, [
+    gal_head(
+      "Type",
+      "Typography Scale",
+      [
+        ("The ", d),
+        ("text_scale ", c),
+        ("ramp as compiled into ", d),
+        ("text-* ", c),
+        (
+          "utilities. Scale and leading multiply every step; fonts come from ", d,
+        ),
+        ("fonts.sans / display / mono", c),
+        (".", d),
+      ],
+      [
+        gal_chip(
+          "×\{gal_fixed(m.config.type_scale, 2)} · leading ×\{gal_fixed(m.config.type_leading, 2)}",
+        ),
+      ],
+    ),
+    @UiNative.box(class="grid grid-cols-1 xl:grid-cols-12 gap-8", [
+      @UiNative.box(
+        class="xl:col-span-8 flex flex-col divide-y divide-border-soft min-w-0",
+        rows,
+      ),
+      @UiNative.box(class="xl:col-span-4 flex flex-col gap-4 min-w-0", [
+        @UiNative.box(class=panel, [
+          gal_t("Display · font-display", gal_caption_cls),
+          gal_t(
+            "Aa Gg", "text-5xl font-semibold tracking-tighter font-display leading-none",
+          ),
+          gal_t(m.config.shape.font_sans, font_name),
+        ]),
+        @UiNative.box(class=panel, [
+          gal_t("Body · font-sans", gal_caption_cls),
+          gal_p(
+            "Design systems are promises about consistency. Type carries most of them.",
+            "text-base font-sans",
+          ),
+          gal_p(
+            "Secondary copy sits one step down and one tone lighter, never below 4.5:1.",
+            "text-sm text-muted-foreground font-sans",
+          ),
+          gal_t(m.config.shape.font_sans, font_name),
+        ]),
+        @UiNative.box(
+          class="p-5 rounded-(--radius-panel) bg-code text-code-foreground border border-border-soft flex flex-col gap-2",
+          [
+            gal_t("Code · font-mono", gal_caption_cls),
+            gal_p(
+              "let spec = studio_theme()\nspec.resolve_color(\"accent\")\n0123456789 → ≠ ≤ ≥",
+              "text-sm font-mono leading-relaxed whitespace-pre text-code-foreground",
+            ),
+            gal_t(m.config.shape.font_mono, font_name),
+          ],
+        ),
+      ]),
+    ]),
+  ])
+}
+
+///|
+/// Web lines 846-876: Elevation & Shadow.
+fn gal_elevation(
+  m : StudioModel,
+  ds : @TailwindTokens.DesignSystemSpec,
+) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
+  let d = "text-sm text-muted-foreground"
+  let tile = fn(
+    name : String,
+    note : String,
+    cls : String,
+  ) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
+    @UiNative.box(
+      class="h-20 rounded-(--radius-card) bg-card \{cls} flex flex-col items-center justify-center gap-0.5",
+      [
+        gal_p(name, "text-sm font-semibold"),
+        gal_t(note, "text-xs text-muted-foreground"),
+      ],
+    )
+  }
+  let readout : Array[@Ui.ViewNode[StudioMsg, @Ui.NoEnv]] = []
+  for k in ["control", "card", "lg"] {
+    let css = match ds.resolve_shadow(k) {
+      Some(layers) => @TailwindTokens.box_shadows_to_css(layers)
+      None => "none"
+    }
+    readout.push(
+      gal_t(
+        "--shadow-\{k}: \{css}",
+        "text-xs font-mono text-muted-foreground truncate",
+      ),
+    )
+  }
+  let rung = fn(
+    name : String,
+    cls : String,
+  ) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
+    @UiNative.box(class="h-16 \{cls} flex flex-row items-end p-2", [
+      gal_t(name, "text-xs font-mono"),
+    ])
+  }
+  @UiNative.box(class=gal_section_cls, [
+    gal_head(
+      "Depth",
+      "Elevation & Shadow",
+      [
+        ("The shadow ladder after ", d),
+        (
+          "shadow_strength ", "font-mono text-xs leading-5 text-muted-foreground",
+        ),
+        ("scaling. Hover a tile to lift it one level.", d),
+      ],
+      [gal_chip("strength ×" + gal_fixed(m.config.shape.shadow_strength, 1))],
+    ),
+    @UiNative.box(
+      class="p-6 rounded-(--radius-panel) bg-panel border border-border-soft grid grid-cols-2 sm:grid-cols-4 gap-5",
+      [
+        tile(
+          "2xs", "hairline", "shadow-2xs hover:shadow-xs hover:-translate-y-0.5",
+        ),
+        tile(
+          "xs", "control", "shadow-xs hover:shadow-sm hover:-translate-y-0.5",
+        ),
+        tile("sm", "card", "shadow-sm hover:shadow-md hover:-translate-y-0.5"),
+        tile(
+          "md", "dropdown", "shadow-md hover:shadow-lg hover:-translate-y-0.5",
+        ),
+        tile("lg", "popover", "shadow-lg hover:shadow-xl hover:-translate-y-1"),
+        tile("xl", "dialog", "shadow-xl hover:shadow-2xl hover:-translate-y-1"),
+        tile("2xl", "sheet", "shadow-2xl hover:-translate-y-1"),
+        tile(
+          "--shadow-card", "token", "border border-border shadow-(--shadow-card)",
+        ),
+      ],
+    ),
+    @UiNative.box(class="flex flex-col gap-1", readout),
+    @UiNative.box(class="flex flex-col gap-3", [
+      gal_t("Surface ladder (HOLT)", gal_caption_cls),
+      @UiNative.box(
+        class="grid grid-cols-4 gap-0 rounded-(--radius-panel) border border-border overflow-hidden",
+        [
+          rung("canvas", "bg-canvas"),
+          rung("surface", "bg-surface border-l border-border-soft"),
+          rung("panel", "bg-panel border-l border-border-soft"),
+          rung("raised", "bg-raised border-l border-border-soft"),
+        ],
+      ),
+    ]),
+  ])
+}
+
+///|
+/// Web lines 879-923: Radius, Borders & Spacing.
+fn gal_shape(
+  m : StudioModel,
+  ds : @TailwindTokens.DesignSystemSpec,
+) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
+  let d = "text-sm text-muted-foreground"
+  let mono = "text-xs font-mono"
+  let mono_muted = "text-xs font-mono text-muted-foreground"
+  let radii : Array[@Ui.ViewNode[StudioMsg, @Ui.NoEnv]] = []
+  for k in ["xs", "sm", "md", "lg", "xl", "2xl", "3xl", "full"] {
+    radii.push(
+      @UiNative.box(class="flex flex-col items-center gap-1.5", [
+        @UiNative.box(
+          class="w-full aspect-square bg-accent border border-primary rounded-\{k}",
+          [],
+        ),
+        gal_t(k, mono),
+        gal_t(
+          if k == "full" {
+            "∞"
+          } else {
+            gal_radius_text(ds, k)
+          },
+          mono_muted,
+        ),
+      ]),
+    )
+  }
+  let borders : Array[@Ui.ViewNode[StudioMsg, @Ui.NoEnv]] = []
+  for
+    b in [
+      ("default", "border-w"),
+      ("card", "border-w-card"),
+      ("control", "border-w-control"),
+    ] {
+    let w = ds.resolve_number(b.1).unwrap_or(m.config.shape.border_width)
+    borders.push(
+      @UiNative.box(class="flex flex-row items-center gap-3", [
+        gal_t(b.0, "w-16 text-xs font-mono text-muted-foreground shrink-0"),
+        @UiNative.box(
+          class="flex-1 h-8 rounded-(--radius-control) bg-panel border-solid border-primary border-[\{gal_num(w)}px]",
+          [],
+        ),
+        gal_t(gal_num(w) + "px", mono_muted),
+      ]),
+    )
+  }
+  let spacing : Array[@Ui.ViewNode[StudioMsg, @Ui.NoEnv]] = []
+  for n in [1, 2, 4, 6, 8, 12, 16, 24] {
+    spacing.push(
+      @UiNative.box(class="flex flex-row items-center gap-2", [
+        gal_t(n.to_string(), "w-8 text-xs font-mono text-muted-foreground"),
+        @UiNative.box(class="h-2.5 w-\{n} bg-primary rounded-xs", []),
+        gal_t(
+          gal_num(n.to_double() * m.config.shape.spacing_unit) + "px",
+          mono_muted,
+        ),
+      ]),
+    )
+  }
+  @UiNative.box(class=gal_section_cls, [
+    gal_head(
+      "Shape",
+      "Radius, Borders & Spacing",
+      [
+        (
+          "Radii follow the style and scale (or your overrides); the corner curve is applied with CSS ",
+          d,
+        ),
+        ("corner-shape ", "font-mono text-xs leading-5 text-muted-foreground"),
+        ("where supported.", d),
+      ],
+      [
+        gal_chip(
+          "\{m.config.shape.radius_style.name()} ×\{gal_num(m.config.shape.radius_scale)} · \{m.config.shape.corner_curve.name()}",
+        ),
+      ],
+    ),
+    @UiNative.box(class="grid grid-cols-4 sm:grid-cols-8 gap-3", radii),
+    @UiNative.box(class="grid grid-cols-3 gap-3", [
+      @UiNative.box(
+        class="h-16 bg-primary text-primary-foreground rounded-(--radius-control) flex flex-col items-center justify-center",
+        [
+          gal_t("control", "text-sm font-semibold text-primary-foreground"),
+          gal_t(
+            gal_radius_text(ds, "control"),
+            "text-xs font-mono opacity-90 text-primary-foreground",
+          ),
+        ],
+      ),
+      @UiNative.box(
+        class="h-16 bg-panel border border-border rounded-(--radius-panel) flex flex-col items-center justify-center",
+        [
+          gal_t("panel", "text-sm font-semibold"),
+          gal_t(gal_radius_text(ds, "panel"), mono_muted),
+        ],
+      ),
+      @UiNative.box(
+        class="h-16 bg-card border border-border shadow-(--shadow-card) rounded-(--radius-card) flex flex-col items-center justify-center",
+        [
+          gal_t("card", "text-sm font-semibold"),
+          gal_t(gal_radius_text(ds, "card"), mono_muted),
+        ],
+      ),
+    ]),
+    @UiNative.box(class="grid grid-cols-1 sm:grid-cols-2 gap-5", [
+      @UiNative.box(class="flex flex-col gap-3", [
+        gal_t("Border widths", gal_caption_cls),
+        @UiNative.box(class="flex flex-col gap-2", borders),
+      ]),
+      @UiNative.box(class="flex flex-col gap-3", [
+        gal_t("Spacing scale", gal_caption_cls),
+        @UiNative.box(class="flex flex-col gap-1.5", spacing),
+      ]),
+    ]),
+  ])
+}
+
+///|
+/// Web lines 927-1010: Motion & Spring Lab (static: the "bouncy" spring is selected,
+/// tracks and stage rest in their initial state).
+fn gal_motion(
+  ds : @TailwindTokens.DesignSystemSpec,
+) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
+  let d = "text-sm text-muted-foreground"
+  let c = "font-mono text-xs leading-5 text-muted-foreground"
+  let dur = fn(k : String, fallback : Double) -> String {
+    gal_num(ds.tokens.durations.get(k).unwrap_or(fallback).round())
+  }
+  let spring_names = ["snappy", "bouncy", "gentle", "smooth", "interactive"]
+  let active = "bouncy"
+  let (stiffness, damping, mass) = ds.tokens.springs
+    .get(active)
+    .unwrap_or((223.8, 16.5, 1.0))
+  let ratio = damping / (2.0 * (stiffness * mass).sqrt())
+  let settle_ms = @UiNative.spring_settle_ms(stiffness~, damping~, mass~)
+    .round()
+    .to_int()
+
+  let track = fn(
+    name : String,
+    value : String,
+  ) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
+    @UiNative.box(class="flex flex-col gap-1.5", [
+      @UiNative.box(class="flex flex-row items-center justify-between", [
+        gal_t(name, "text-xs font-mono font-semibold"),
+        gal_t(value, "text-xs font-mono text-muted-foreground"),
+      ]),
+      @UiNative.box(
+        class="relative h-8 rounded-full bg-panel border border-border-soft overflow-hidden",
+        [
+          @UiNative.box(
+            class="absolute inset-y-0 left-0 w-8 rounded-full bg-accent",
+            [],
+          ),
+          @UiNative.box(
+            class="absolute top-1 left-1 w-6 h-6 rounded-full bg-primary shadow-sm",
+            [],
+          ),
+        ],
+      ),
+    ])
+  }
+  let usage = fn(
+    what : String,
+    token : String,
+  ) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
+    @UiNative.box(class="flex flex-row items-center justify-between gap-3", [
+      gal_p(what, "text-sm"),
+      gal_p(token, "font-mono text-xs text-muted-foreground"),
+    ])
+  }
+
+  let chips : Array[@Ui.ViewNode[StudioMsg, @Ui.NoEnv]] = []
+  for n in spring_names {
+    let on = n == active
+    chips.push(
+      @UiNative.box(
+        class=if on {
+          "h-8 px-3 rounded-(--radius-control) border border-primary bg-primary text-primary-foreground flex flex-row items-center justify-center"
+        } else {
+          "h-8 px-3 rounded-(--radius-control) border border-border bg-card text-foreground hover:bg-hover flex flex-row items-center justify-center"
+        },
+        [
+          gal_t(
+            n,
+            if on {
+              "text-xs font-semibold text-primary-foreground [text-transform:var(--label-case)] [letter-spacing:var(--label-tracking)]"
+            } else {
+              "text-xs font-semibold text-foreground [text-transform:var(--label-case)] [letter-spacing:var(--label-tracking)]"
+            },
+          ),
+        ],
+      ),
+    )
+  }
+  let stat = fn(text : String) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
+    @UiNative.box(
+      class="inline-flex flex-row items-center h-6 px-2 rounded-full bg-panel border border-border-soft whitespace-nowrap",
+      [gal_t(text, "text-xs font-mono text-muted-foreground")],
+    )
+  }
+
+  // Step response curve (Web: springSvg(sp, 480, 220, 18)).
+  let vw = 480.0
+  let vh = 220.0
+  let pad = 18.0
+  let easing = @UiNative.Easing::Spring(stiffness~, damping~, mass~)
+  let samples : Array[Double] = []
+  let mut hi = 1.2
+  let mut lo = 0.0
+  for i = 0; i <= 60; i = i + 1 {
+    let v = easing.eval(i.to_double() / 60.0)
+    if v > hi {
+      hi = v
+    }
+    if v < lo {
+      lo = v
+    }
+    samples.push(v)
+  }
+  hi = hi + 0.05
+  lo = lo - 0.03
+  let sx = fn(i : Int32) -> Double {
+    pad + (vw - 2.0 * pad) * i.to_double() / 60.0
+  }
+  let sy = fn(v : Double) -> Double {
+    vh - pad - (vh - 2.0 * pad) * (v - lo) / (hi - lo)
+  }
+  let pts : Array[(Double, Double)] = []
+  for i = 0; i < samples.length(); i = i + 1 {
+    pts.push((sx(i), sy(samples[i])))
+  }
+  let pct = fn(v : Double, of : Double) -> String {
+    gal_fixed(v * 100.0 / of, 2)
+  }
+  let side = pct(pad, vw)
+  let curve : Array[@Ui.ViewNode[StudioMsg, @Ui.NoEnv]] = [
+    @UiNative.box(
+      class="absolute left-[\{side}%] right-[\{side}%] top-[\{pct(sy(0.0), vh)}%] h-px bg-foreground opacity-15",
+      [],
+    ),
+    @UiNative.box(
+      class="absolute left-[\{side}%] right-[\{side}%] top-[\{pct(sy(1.0), vh)}%] border-t border-dashed border-foreground opacity-40",
+      [],
+    ),
+    @UiNative.box(
+      class="absolute right-[\{side}%] top-[\{pct(sy(1.0) - 14.0, vh)}%]",
+      [gal_t("target", "text-[6px] leading-none text-foreground opacity-60")],
+    ),
+    @UiNative.box(class="absolute left-[\{side}%] bottom-[1%]", [
+      gal_t("0ms", "text-[6px] leading-none text-foreground opacity-60"),
+    ]),
+    @UiNative.box(class="absolute right-[\{side}%] bottom-[1%]", [
+      gal_t(
+        "\{settle_ms}ms",
+        "text-[6px] leading-none text-foreground opacity-60",
+      ),
+    ]),
+  ]
+  for
+    dot in gal_polyline(
+      pts, vw, vh, 2.5, "w-[2px] h-[2px] -ml-px -mt-px rounded-full bg-primary",
+    ) {
+    curve.push(dot)
+  }
+
+  let panel = "p-4 rounded-(--radius-panel) bg-panel border border-border-soft flex flex-col"
+  @UiNative.box(class=gal_section_cls, testid="gallery-spring-lab", [
+    gal_head(
+      "Motion",
+      "Motion & Spring Lab",
+      [
+        (
+          "Durations and springs are tokens too. Springs are simulated in closed form by MoonBit and compiled into ",
+          d,
+        ),
+        ("ease-spring-* ", c),
+        ("utilities as CSS ", d),
+        ("linear() ", c),
+        (
+          "easings — tune stiffness, damping, and mass in the Motion panel and everything on this page follows.",
+          d,
+        ),
+      ],
+      [
+        gal_chip(
+          "\{spring_names.length()} springs · \{dur("fast", 150.0)}/\{dur("normal", 250.0)}/\{dur("slow", 400.0)}ms",
+        ),
+      ],
+    ),
+    @UiNative.box(class="grid grid-cols-1 xl:grid-cols-12 gap-6", [
+      @UiNative.box(class="xl:col-span-4 flex flex-col gap-4 min-w-0", [
+        @UiNative.box(
+          class="flex flex-row items-center justify-between gap-2",
+          [
+            gal_t("Durations", gal_caption_cls),
+            gal_btn("▶ Play", tone="secondary", size="sm"),
+          ],
+        ),
+        @UiNative.box(class="flex flex-col gap-4", [
+          track("duration-fast", dur("fast", 150.0) + "ms"),
+          track("duration-normal", dur("normal", 250.0) + "ms"),
+          track("duration-slow", dur("slow", 400.0) + "ms"),
+        ]),
+        @UiNative.box(class=panel + " gap-3", [
+          gal_t("Where they are used", gal_caption_cls),
+          @UiNative.box(class="flex flex-col gap-2", [
+            usage("Hover & focus tints", "duration-fast"),
+            usage("Switch track, scrim fades", "duration-normal"),
+            usage("Accordion, progress", "duration-slow"),
+            usage("Press feedback, tabs, popovers", "spring snappy"),
+            usage("Switch thumb, dialog, toast", "spring bouncy"),
+          ]),
+        ]),
+      ]),
+      @UiNative.box(class="xl:col-span-8 flex flex-col gap-4 min-w-0", [
+        @UiNative.box(
+          class="flex flex-row flex-wrap items-center justify-between gap-3",
+          [
+            @UiNative.box(class="flex flex-row flex-wrap gap-1.5", chips),
+            @UiNative.box(class="flex flex-row flex-wrap items-center gap-2", [
+              stat("stiffness " + gal_num(stiffness)),
+              stat("damping " + gal_num(damping)),
+              stat("mass " + gal_num(mass)),
+              stat("ζ " + gal_fixed(ratio, 2)),
+            ]),
+          ],
+        ),
+        @UiNative.box(class="grid grid-cols-1 lg:grid-cols-2 gap-4", [
+          @UiNative.box(class=panel + " gap-2 min-w-0", [
+            @UiNative.box(
+              class="flex flex-row items-center justify-between gap-2",
+              [
+                gal_t("Step response", gal_caption_cls),
+                gal_t(
+                  "settles in \{settle_ms}ms",
+                  "text-xs font-mono text-muted-foreground",
+                ),
+              ],
+            ),
+            @UiNative.box(
+              class="relative w-full aspect-[480/220] text-foreground",
+              curve,
+            ),
+          ]),
+          @UiNative.box(class=panel + " gap-3 min-w-0", [
+            @UiNative.box(
+              class="flex flex-row items-center justify-between gap-2",
+              [
+                gal_t("Drag & release", gal_caption_cls),
+                gal_t("v 0 px/s", "text-xs font-mono text-muted-foreground"),
+              ],
+            ),
+            @UiNative.box(
+              class="relative h-48 rounded-(--radius-panel) bg-canvas border border-border-soft overflow-hidden",
+              [
+                @UiNative.box(
+                  class="absolute inset-0 flex flex-row items-center justify-center",
+                  [
+                    @UiNative.box(
+                      class="w-16 h-16 rounded-full border border-dashed border-border",
+                      [],
+                    ),
+                  ],
+                ),
+                @UiNative.box(
+                  class="absolute left-1/2 top-0 bottom-0 w-px bg-border-soft",
+                  [],
+                ),
+                @UiNative.box(
+                  class="absolute top-1/2 left-0 right-0 h-px bg-border-soft",
+                  [],
+                ),
+                @UiNative.box(
+                  class="absolute left-1/2 top-1/2 -ml-7 -mt-7 w-14 h-14 rounded-full bg-primary text-primary-foreground border-0 shadow-lg flex flex-row items-center justify-center",
+                  [gal_t("◐", "text-lg font-bold text-primary-foreground")],
+                ),
+              ],
+            ),
+            gal_p(
+              "Throw the puck: it returns under the selected spring with the velocity you gave it (real-time integrator, interruptible).",
+              "text-xs text-muted-foreground",
+            ),
+          ]),
+        ]),
+        @UiNative.box(class=panel + " gap-3 min-w-0", [
+          @UiNative.box(
+            class="flex flex-row items-center justify-between gap-2",
+            [
+              gal_t("Compiled CSS transition", gal_caption_cls),
+              @UiNative.box(class="flex flex-row items-center gap-2", [
+                gal_t(
+                  "transition-transform ease-spring-" + active,
+                  "text-xs font-mono text-muted-foreground",
+                ),
+                gal_btn("Toggle", size="sm"),
+              ]),
+            ],
+          ),
+          @UiNative.box(
+            class="grid grid-cols-1 sm:grid-cols-12 gap-4 items-center",
+            [
+              @UiNative.box(
+                class="sm:col-span-7 relative h-14 rounded-full bg-canvas border border-border-soft",
+                [
+                  @UiNative.box(
+                    class="absolute top-1.5 left-1.5 w-11 h-11 rounded-full bg-primary shadow-md",
+                    [],
+                  ),
+                ],
+              ),
+              @UiNative.box(
+                class="sm:col-span-2 h-14 flex flex-row items-center justify-center",
+                [
+                  @UiNative.box(
+                    class="w-full h-12 rounded-(--radius-panel) bg-primary text-primary-foreground flex flex-row items-center justify-center shadow-sm",
+                    [
+                      gal_t(
+                        "scale", "text-xs font-semibold text-primary-foreground",
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+              @UiNative.box(
+                class="sm:col-span-3 h-14 rounded-(--radius-panel) bg-canvas border border-border-soft flex flex-row items-center justify-center gap-2",
+                [
+                  gal_t("↻", "inline-block text-base font-semibold"),
+                  gal_t("rotate", "text-xs font-semibold"),
+                ],
+              ),
+            ],
+          ),
+        ]),
+      ]),
+    ]),
+  ])
+}
+
+///|
+/// Web lines 1015-1087: Tabs, Accordion & Navigation.
+fn gal_navigation(m : StudioModel) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
+  let d = "text-sm text-muted-foreground"
+  let seg_tabs = [
+    (
+      "overview", "Overview", "A segmented control: the pill is one element that travels between tabs.",
+    ),
+    (
+      "tokens", "Tokens", "61 color tokens per appearance, 13 radii, 11 shadows, 3 durations, 5 springs.",
+    ),
+    (
+      "activity", "Activity", "Theme saved 2 minutes ago · exported to HOLT yesterday.",
+    ),
+    (
+      "settings", "Settings", "Change the spring in the Motion panel and click across these tabs.",
+    ),
+  ]
+  let seg : Array[@Ui.ViewNode[StudioMsg, @Ui.NoEnv]] = []
+  let mut panel_title = "Overview"
+  let mut panel_body = seg_tabs[0].2
+  for t in seg_tabs {
+    let on = t.0 == m.gallery_demo_tab
+    if on {
+      panel_title = t.1
+      panel_body = t.2
+    }
+    seg.push(
+      @UiNative.box(
+        class=if on {
+          "relative z-10 h-8 px-4 border-0 rounded-(--radius-control) bg-card shadow-sm flex flex-row items-center justify-center"
+        } else {
+          "relative z-10 h-8 px-4 bg-transparent border-0 rounded-(--radius-control) flex flex-row items-center justify-center"
+        },
+        on_press=GallerySetDemoTab(t.0),
+        [
+          gal_t(
+            t.1,
+            if on {
+              "text-sm font-medium text-foreground"
+            } else {
+              "text-sm font-medium text-muted-foreground hover:text-foreground"
+            },
+          ),
+        ],
+      ),
+    )
+  }
+  let line_tab = "relative h-10 px-1 bg-transparent border-0 flex flex-row items-center"
+  let line_off = "text-sm font-medium text-muted-foreground hover:text-foreground"
+  let faqs = [
+    (
+      "tokens", "How are on-colors chosen for solid fills?", "White unless the fill is genuinely light (OKLCH L ≥ 0.76) and APCA rates dark ink clearly better. If white misses the target, the fill is darkened in OKLCH instead of swapping to black text.",
+    ),
+    (
+      "export", "What does the HOLT export contain?", "A complete DesignSystemSpec: light and dark tokens under HOLT names, spacing, radii, corner curve, border widths, fonts, type scale, shadows, durations, and springs.",
+    ),
+    (
+      "pin", "Can I pin individual palette slots?", "Yes. Pin any of the 12 HOLT slots per appearance; pinned slots bypass the solver and show up in the audit as-is.",
+    ),
+  ]
+  let acc : Array[@Ui.ViewNode[StudioMsg, @Ui.NoEnv]] = []
+  for i = 0; i < faqs.length(); i = i + 1 {
+    let (id, question, answer) = faqs[i]
+    let open = m.gallery_accordion_open == id
+    let item : Array[@Ui.ViewNode[StudioMsg, @Ui.NoEnv]] = [
+      @UiNative.box(
+        class="w-full flex flex-row items-center justify-between gap-3 py-3.5 px-[6px] bg-transparent border-0 rounded-sm",
+        on_press=GalleryToggleAccordion(id),
+        [
+          gal_t(
+            question, "text-left text-sm font-medium text-foreground hover:text-text-accent",
+          ),
+          gal_t(
+            "›",
+            if open {
+              "text-muted-foreground text-base leading-none rotate-90"
+            } else {
+              "text-muted-foreground text-base leading-none"
+            },
+          ),
+        ],
+      ),
+    ]
+    if open {
+      item.push(gal_p(answer, "text-sm text-muted-foreground pb-4 max-w-prose"))
+    }
+    acc.push(
+      @UiNative.box(
+        class=if i == faqs.length() - 1 {
+          "border-b-0"
+        } else {
+          "border-b border-border-soft"
+        },
+        item,
+      ),
+    )
+  }
+  let page_btn = fn(
+    text : String,
+    page : Int32,
+    kind : String,
+  ) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
+    let (cls, text_cls) = match kind {
+      "current" =>
+        (
+          "bg-primary text-primary-foreground border-0", "text-sm font-semibold text-primary-foreground",
+        )
+      "edge" =>
+        (
+          "bg-transparent border border-border hover:bg-hover", "text-sm text-foreground",
+        )
+      _ => ("bg-transparent border-0 hover:bg-hover", "text-sm text-foreground")
+    }
+    @UiNative.box(
+      class="w-8 h-8 rounded-(--radius-control) \{cls} flex flex-row items-center justify-center",
+      on_press=GallerySetPage(page),
+      [gal_t(text, text_cls)],
+    )
+  }
+  let page = m.gallery_page
+  let pages : Array[@Ui.ViewNode[StudioMsg, @Ui.NoEnv]] = [
+    page_btn("‹", if page > 1 { page - 1 } else { 1 }, "edge"),
+  ]
+  for p in [1, 2, 3] {
+    pages.push(
+      page_btn(p.to_string(), p, if p == page { "current" } else { "page" }),
+    )
+  }
+  pages.push(page_btn("›", if page < 3 { page + 1 } else { 3 }, "edge"))
+  @UiNative.box(class=gal_section_cls, [
+    gal_head(
+      "Structure",
+      "Tabs, Accordion & Navigation",
+      [
+        (
+          "Sliding indicators measure their target and animate with a spring; the accordion animates intrinsic height with grid rows.",
+          d,
+        ),
+      ],
+      [],
+    ),
+    @UiNative.box(class="flex flex-col gap-3", [
+      @UiNative.box(
+        class="relative inline-flex flex-row self-start p-1 rounded-(--radius-control) bg-panel border border-border-soft",
+        seg,
+      ),
+      @UiNative.box(
+        class="p-4 rounded-(--radius-panel) bg-panel border border-border-soft min-h-24",
+        [
+          @UiNative.box(class="flex flex-col gap-1.5", [
+            gal_t(panel_title, "text-sm font-semibold"),
+            gal_p(panel_body, "text-sm text-muted-foreground"),
+          ]),
+        ],
+      ),
+    ]),
+    @UiNative.box(class="flex flex-col", [
+      @UiNative.box(
+        class="relative flex flex-row gap-6 border-b border-border",
+        [
+          @UiNative.box(class=line_tab, [
+            gal_t("Threads", "text-sm font-medium text-foreground"),
+            @UiNative.box(
+              class="absolute -bottom-px left-0 right-0 h-0.5 rounded-full bg-primary",
+              [],
+            ),
+          ]),
+          @UiNative.box(class=line_tab, [
+            gal_t("Pull requests", line_off),
+            @UiNative.box(
+              class="ml-2 inline-flex flex-row items-center h-5 px-1.5 rounded-full bg-panel",
+              [gal_t("12", "text-xs font-mono text-muted-foreground")],
+            ),
+          ]),
+          @UiNative.box(class=line_tab, [gal_t("Deployments", line_off)]),
+        ],
+      ),
+    ]),
+    @UiNative.box(class="flex flex-col", acc),
+    @UiNative.box(
+      class="flex flex-row flex-wrap items-center justify-between gap-3",
+      [
+        @UiNative.box(class="flex flex-row items-center gap-1.5", [
+          gal_t("holt", "text-sm text-muted-foreground hover:text-foreground"),
+          gal_t("/", "text-sm text-muted-foreground"),
+          gal_t(
+            "design-system", "text-sm text-muted-foreground hover:text-foreground",
+          ),
+          gal_t("/", "text-sm text-muted-foreground"),
+          gal_t("tokens", "text-sm text-foreground font-medium"),
+        ]),
+        @UiNative.box(class="inline-flex flex-row items-center gap-1", pages),
+      ],
+    ),
+  ])
+}
+
+///|
+/// Web lines 1090-1180: Overlays & Feedback (popover / menu / tooltip rest closed).
+fn gal_overlays(m : StudioModel) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
+  let d = "text-sm text-muted-foreground"
+  let progress = m.gallery_slider.round().to_int()
+  let alerts = [
+    (
+      "deploy", "success", "Deploy succeeded.", "All 73 color and motion tests passed.",
+    ),
+    (
+      "gamut", "warning", "Gamut clipping.", "Chroma was tapered to stay inside sRGB.",
+    ),
+    (
+      "contrast", "destructive", "Contrast below target.", "A pinned slot bypasses the solver.",
+    ),
+    (
+      "springs", "info", "New spring tokens.", "DesignSystemSpec JSON now round-trips springs.",
+    ),
+  ]
+  let alert_nodes : Array[@Ui.ViewNode[StudioMsg, @Ui.NoEnv]] = []
+  for al in alerts {
+    let (id, tone, title, body) = al
+    if m.gallery_dismissed_alerts.get(id).unwrap_or(false) {
+      continue
+    }
+    alert_nodes.push(
+      @UiNative.box(
+        class="flex flex-row items-start gap-3 p-3.5 rounded-(--radius-panel) bg-\{tone}-soft border border-\{tone}",
+        [
+          @UiNative.box(
+            class="mt-1.5 w-2 h-2 rounded-full bg-\{tone} shrink-0",
+            [],
+          ),
+          gal_rich("flex-1 min-w-0", [
+            (title + " ", "text-sm font-semibold"),
+            (body, "text-sm text-muted-foreground"),
+          ]),
+          @UiNative.box(
+            class="w-6 h-6 rounded-sm bg-transparent border-0 hover:bg-hover shrink-0 flex flex-row items-center justify-center",
+            on_press=GalleryDismissAlert(id),
+            [
+              gal_t(
+                "✕", "text-sm text-muted-foreground hover:text-foreground",
+              ),
+            ],
+          ),
+        ],
+      ),
+    )
+  }
+  @UiNative.box(class=gal_section_cls, [
+    gal_head(
+      "Layers",
+      "Overlays & Feedback",
+      [
+        (
+          "Popover, menu, dialog, and toasts enter on springs and leave on a short fade. Open them — they are real.",
+          d,
+        ),
+      ],
+      [],
+    ),
+    @UiNative.box(class="flex flex-row flex-wrap items-center gap-2.5", [
+      @UiNative.box(class="relative", [gal_btn("Popover", tone="secondary")]),
+      @UiNative.box(class="relative", [gal_btn("Menu ▾", tone="secondary")]),
+      @UiNative.box(class="relative inline-flex flex-row", [
+        gal_btn("Tooltip", tone="outline"),
+      ]),
+      gal_btn(
+        "Open dialog",
+        on_press=GallerySetDialogOpen(true),
+        testid="gallery-open-dialog-btn",
+      ),
+    ]),
+    @UiNative.box(class="flex flex-row flex-wrap items-center gap-2.5", [
+      gal_t("Toasts", gal_caption_cls),
+      gal_btn(
+        "Success",
+        tone="success",
+        size="sm",
+        on_press=GalleryShowToast("Success", "Theme exported to HOLT"),
+      ),
+      gal_btn(
+        "Error",
+        tone="destructive",
+        size="sm",
+        on_press=GalleryShowToast(
+          "Error", "Publish failed — registry unreachable",
+        ),
+      ),
+      gal_btn(
+        "Info",
+        tone="info",
+        size="sm",
+        on_press=GalleryShowToast("Info", "3 tokens changed since last save"),
+      ),
+    ]),
+    @UiNative.box(class="flex flex-col gap-2", [
+      @UiNative.box(class="flex flex-row items-center justify-between gap-3", [
+        gal_t("Uploading design-system.json", "text-sm font-medium"),
+        @UiNative.box(class="flex flex-row items-center gap-3", [
+          gal_t(
+            "\{progress}%",
+            "font-mono text-xs text-muted-foreground tabular-nums",
+          ),
+          gal_btn(
+            "Simulate",
+            tone="ghost",
+            size="sm",
+            on_press=GallerySimulateProgress,
+          ),
+        ]),
+      ]),
+      @UiNative.box(
+        class="h-2 rounded-full bg-panel border border-border-soft overflow-hidden",
+        [
+          @UiNative.box(
+            class="h-full w-[\{progress}%] rounded-full bg-primary",
+            [],
+          ),
+        ],
+      ),
+    ]),
+    @UiNative.box(class="flex flex-col", alert_nodes),
+    @UiNative.box(class="flex flex-row items-center justify-between gap-3", [
+      @UiNative.box(class="flex flex-row items-center gap-3 flex-1 min-w-0", [
+        @UiNative.box(class="w-10 h-10 rounded-full bg-raised shrink-0", []),
+        @UiNative.box(class="flex-1 flex flex-col gap-2 min-w-0", [
+          @UiNative.box(class="h-3 w-2/3 rounded-full bg-raised", []),
+          @UiNative.box(class="h-3 w-1/3 rounded-full bg-raised", []),
+        ]),
+      ]),
+      gal_btn(
+        "Restore alerts",
+        tone="ghost",
+        size="sm",
+        on_press=GalleryRestoreAlerts,
+      ),
+    ]),
+  ])
+}
+
+///|
+/// Web lines 1184-1218: the three hover-lift cards.
+fn gal_cards() -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
+  let card = "p-6 rounded-(--radius-card) bg-card text-card-foreground border border-border shadow-(--shadow-card) hover:shadow-lg hover:-translate-y-1 flex flex-col min-w-0"
+  let feature = fn(text : String) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
+    @UiNative.box(class="flex flex-row items-center gap-2.5", [
+      @UiNative.box(
+        class="w-4 h-4 rounded-full bg-success text-success-foreground inline-flex flex-row items-center justify-center shrink-0",
+        [gal_t("✓", "text-[10px] font-bold text-success-foreground")],
+      ),
+      gal_t(text, "text-sm"),
+    ])
+  }
+  let avatar = fn(
+    text : String,
+    cls : String,
+    fg : String,
+  ) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
+    @UiNative.box(
+      class="w-7 h-7 rounded-full \{cls} border-2 border-card inline-flex flex-row items-center justify-center",
+      [gal_t(text, "text-[10px] font-bold \{fg}")],
+    )
+  }
+  // Web: <svg viewBox="0 0 240 64"> trend polyline + 12% area fill.
+  let trend = [
+    (2.0, 50.0),
+    (26.0, 44.0),
+    (50.0, 47.0),
+    (74.0, 34.0),
+    (98.0, 38.0),
+    (122.0, 26.0),
+    (146.0, 30.0),
+    (170.0, 18.0),
+    (194.0, 22.0),
+    (218.0, 10.0),
+    (238.0, 12.0),
+  ]
+  let spark : Array[@Ui.ViewNode[StudioMsg, @Ui.NoEnv]] = []
+  for i = 0; i + 1 < trend.length(); i = i + 1 {
+    let (x0, y0) = trend[i]
+    let (x1, y1) = trend[i + 1]
+    let cols = ((x1 - x0) / 4.0).ceil().to_int().max(1)
+    for j = 0; j < cols; j = j + 1 {
+      let t = (j.to_double() + 0.5) / cols.to_double()
+      let x = x0 + (x1 - x0) * j.to_double() / cols.to_double()
+      let y = y0 + (y1 - y0) * t
+      spark.push(
+        @UiNative.box(
+          class="absolute left-[\{gal_fixed(x * 100.0 / 240.0, 2)}%] top-[\{gal_fixed(y * 100.0 / 64.0, 2)}%] bottom-0 w-[\{gal_fixed((x1 - x0) / cols.to_double() * 100.0 / 240.0, 2)}%] bg-primary opacity-[0.12]",
+          [],
+        ),
+      )
+    }
+  }
+  for
+    dot in gal_polyline(
+      trend, 240.0, 64.0, 1.5, "w-[2.5px] h-[2.5px] -ml-[1.25px] -mt-[1.25px] rounded-full bg-primary",
+    ) {
+    spark.push(dot)
+  }
+  @UiNative.box(class="grid grid-cols-1 md:grid-cols-3 gap-6", [
+    @UiNative.box(class=card + " gap-4", [
+      @UiNative.box(class="flex flex-row items-center justify-between gap-2", [
+        gal_t("Team plan", "text-sm font-semibold"),
+        @UiNative.box(
+          class="inline-flex flex-row items-center h-6 px-2.5 rounded-full bg-accent text-text-accent",
+          [gal_t("Popular", "text-xs font-semibold text-text-accent")],
+        ),
+      ]),
+      @UiNative.box(class="flex flex-row items-baseline gap-1.5", [
+        gal_t(
+          "$24", "text-4xl font-semibold tracking-tight font-display tabular-nums",
+        ),
+        gal_t("/ seat / month", "text-sm text-muted-foreground"),
+      ]),
+      @UiNative.box(class="flex flex-col gap-2", [
+        feature("Unlimited design systems"),
+        feature("HOLT + Tailwind v4 export"),
+        feature("WCAG + APCA audit history"),
+      ]),
+      gal_btn(
+        "Start 14-day trial",
+        trailing="→",
+        extra="w-full mt-auto",
+        on_press=GalleryShowToast("Trial", "Started 14-day Pro trial"),
+      ),
+    ]),
+    @UiNative.box(class=card + " gap-4", [
+      @UiNative.box(class="flex flex-row items-center gap-3", [
+        @UiNative.box(
+          class="w-11 h-11 rounded-full bg-primary text-primary-foreground inline-flex flex-row items-center justify-center shrink-0",
+          [gal_t("ML", "text-base font-semibold text-primary-foreground")],
+        ),
+        @UiNative.box(class="flex flex-col min-w-0", [
+          gal_t("Mara Lindqvist", "text-sm font-semibold truncate"),
+          gal_t(
+            "Design systems · HOLT", "text-xs text-muted-foreground truncate",
+          ),
+        ]),
+        @UiNative.box(
+          class="ml-auto inline-flex flex-row items-center gap-1.5 h-6 px-2.5 rounded-full bg-success-soft border border-success",
+          [
+            @UiNative.box(class="w-1.5 h-1.5 rounded-full bg-success", []),
+            gal_t("Online", "text-xs font-medium"),
+          ],
+        ),
+      ]),
+      gal_p(
+        "Reviewing the motion tokens for the migration branch. Springs feel right at ζ 0.70.",
+        "text-sm text-muted-foreground",
+      ),
+      @UiNative.box(
+        class="flex flex-row items-center justify-between gap-3 mt-auto",
+        [
+          @UiNative.box(class="flex flex-row items-center -space-x-2", [
+            avatar("AL", "bg-info text-info-foreground", "text-info-foreground"),
+            avatar(
+              "MJ", "bg-success text-success-foreground", "text-success-foreground",
+            ),
+            avatar(
+              "RS", "bg-warning text-warning-foreground", "text-warning-foreground",
+            ),
+            avatar("+4", "bg-raised text-foreground", "text-foreground"),
+          ]),
+          gal_btn(
+            "Message",
+            tone="secondary",
+            size="sm",
+            on_press=SetTab(Showcase),
+          ),
+        ],
+      ),
+    ]),
+    @UiNative.box(class=card + " gap-3", [
+      @UiNative.box(class="flex flex-row items-center justify-between gap-2", [
+        gal_t("Audit pass rate", "text-sm text-muted-foreground"),
+        @UiNative.box(
+          class="inline-flex flex-row items-center h-6 px-2 rounded-full bg-success-soft border border-success",
+          [gal_t("+4.2%", "text-xs font-semibold")],
+        ),
+      ]),
+      gal_t(
+        "98.6%", "text-4xl font-semibold tracking-tight font-display tabular-nums",
+      ),
+      @UiNative.box(class="w-full h-16 flex flex-row justify-center", [
+        @UiNative.box(class="relative w-[240px] h-16 shrink-0", spark),
+      ]),
+      @UiNative.box(class="flex flex-row items-center justify-between", [
+        gal_t("12 pairs · AA", "text-xs text-muted-foreground font-mono"),
+        gal_t("last 30 days", "text-xs text-muted-foreground font-mono"),
+      ]),
+    ]),
+  ])
+}
+
+///|
+/// Web lines 1221-1246 + renderTable(): Data Table. Rows are the Web's six
+/// invoices sorted by issue date (descending); the second tuple field is the
+/// selection key stored in the model (legacy ids kept for `invoice-row-*` testids).
+fn gal_table(m : StudioModel) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
+  let d = "text-sm text-muted-foreground"
+  let invoices = [
+    ("INV-2041", "INV-2041", "Northwind Labs", "paid", "2026-12-02", 482000),
+    (
+      "INV-2040", "INV-2042", "Halcyon Robotics", "pending", "2026-11-28", 1265050,
+    ),
+    ("INV-2039", "INV-2044", "Juniper & Pine", "overdue", "2026-11-14", 98000),
+    ("INV-2038", "INV-2043", "Atlas Freight", "paid", "2026-11-09", 731025),
+    ("INV-2037", "INV-2045", "Lumen Health", "draft", "2026-11-03", 214500),
+    ("INV-2036", "INV-2046", "Quill Studio", "paid", "2026-10-27", 56000),
+  ]
+  let cols = "grid grid-cols-[32px_154fr_230fr_180fr_163fr_182fr]"
+  let q = m.gallery_table_filter.trim().to_lower()
+  let visible : Array[(String, String, String, String, String, Int32)] = []
+  let mut picked = 0
+  let mut total = 0
+  for inv in invoices {
+    if m.gallery_selected_invoices.get(inv.1).unwrap_or(false) {
+      picked += 1
+      total += inv.5
+    }
+    if q.is_empty() ||
+      (inv.0 + " " + inv.2 + " " + inv.3).to_lower().contains(q) {
+      visible.push(inv)
+    }
+  }
+  let mut all = visible.length() > 0
+  for inv in visible {
+    if !m.gallery_selected_invoices.get(inv.1).unwrap_or(false) {
+      all = false
+    }
+  }
+  let th = "py-2.5 px-3 border-b border-border flex flex-row items-center"
+  let head_btn = fn(
+    label : String,
+    on : Bool,
+    right : Bool,
+  ) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
+    let fg = if on {
+      "text-foreground"
+    } else {
+      "text-muted-foreground hover:text-foreground"
+    }
+    let text = "font-semibold text-xs uppercase tracking-wider whitespace-nowrap \{fg}"
+    @UiNative.box(class=if right { th + " justify-end" } else { th }, [
+      @UiNative.box(
+        class="inline-flex flex-row items-center gap-1 min-h-5 bg-transparent border-0 p-0",
+        [gal_t(label, text), gal_t(if on { "↓" } else { "↕" }, text)],
+      ),
+    ])
+  }
+  let rows : Array[@Ui.ViewNode[StudioMsg, @Ui.NoEnv]] = [
+    @UiNative.box(class=cols + " bg-panel", [
+      @UiNative.box(
+        class="py-2.5 pl-3 pr-0 border-b border-border w-8 flex flex-row items-center",
+        [gal_check_mark(all)],
+      ),
+      head_btn("Invoice", false, false),
+      head_btn("Customer", false, false),
+      head_btn("Status", false, false),
+      head_btn("Issued", true, false),
+      head_btn("Amount", false, true),
+    ]),
+  ]
+  for i = 0; i < visible.length(); i = i + 1 {
+    let (id, key, customer, status, date, cents) = visible[i]
+    let on = m.gallery_selected_invoices.get(key).unwrap_or(false)
+    let (tone, status_label) = match status {
+      "paid" => ("success", "Paid")
+      "pending" => ("warning", "Pending")
+      "overdue" => ("destructive", "Overdue")
+      _ => ("info", "Draft")
+    }
+    let border = if i == visible.length() - 1 {
+      "border-b-0"
+    } else {
+      "border-b border-border-soft"
+    }
+    let bg = if on { "bg-accent" } else { "hover:bg-hover" }
+    let td = "py-3 px-3 flex flex-row items-center"
+    rows.push(
+      @UiNative.box(
+        class="\{cols} \{border} \{bg}",
+        on_press=GalleryToggleInvoice(key),
+        testid="invoice-row-\{key}",
+        [
+          @UiNative.box(class="py-3 pl-3 pr-0 w-8 flex flex-row items-center", [
+            gal_check_mark(on),
+          ]),
+          @UiNative.box(class=td, [
+            gal_t(id, "text-sm font-mono font-medium whitespace-nowrap"),
+          ]),
+          @UiNative.box(class=td, [gal_t(customer, "text-sm")]),
+          @UiNative.box(class=td, [gal_status(status_label, tone)]),
+          @UiNative.box(class=td, [gal_t(date, "text-sm text-muted-foreground")]),
+          @UiNative.box(class=td + " justify-end", [
+            gal_t(
+              gal_money(cents),
+              "text-sm font-mono font-medium text-right tabular-nums whitespace-nowrap",
+            ),
+          ]),
+        ],
+      ),
+    )
+  }
+  if visible.length() == 0 {
+    rows.push(
+      @UiNative.box(class="py-8 px-3 flex flex-row justify-center", [
+        gal_t(
+          "No invoice matches “\{m.gallery_table_filter}”.",
+          "text-center text-sm text-muted-foreground",
+        ),
+      ]),
+    )
+  }
+  @UiNative.box(class=gal_section_cls, [
+    gal_head(
+      "Data",
+      "Data Table",
+      [
+        (
+          "Sort by any column, filter, and select rows. Selection state, zebra hover, and status pills all read from your tokens.",
+          d,
+        ),
+      ],
+      [
+        @UiNative.box(class="flex flex-row flex-wrap items-center gap-2", [
+          @UiNative.text_field(
+            value=m.gallery_table_filter,
+            on_edit=fn(v) { GallerySetTableFilter(v) },
+            placeholder="Filter invoices…",
+            class="h-9 w-56 px-3 rounded-(--radius-control) bg-field text-foreground border border-input text-sm outline-none placeholder:text-muted-foreground shadow-(--shadow-field) focus:shadow-(--shadow-field-focus) focus:border-field-active",
+            testid="gallery-table-filter",
+          ),
+          gal_btn(
+            "Export CSV",
+            on_press=GalleryShowToast("Success", "Exported 6 invoices"),
+          ),
+        ]),
+      ],
+    ),
+    @UiNative.box(
+      class="overflow-hidden rounded-(--radius-panel) border border-border",
+      [@UiNative.box(class="w-full flex flex-col", rows)],
+    ),
+    @UiNative.box(
+      class="flex flex-row flex-wrap items-center justify-between gap-3",
+      [
+        gal_t(
+          "\{picked} of \{invoices.length()} selected",
+          "text-sm text-muted-foreground",
+        ),
+        gal_t(
+          gal_money(total),
+          "text-sm text-muted-foreground font-mono tabular-nums",
+        ),
+      ],
+    ),
+  ])
 }
 
 ///|
@@ -49,1100 +2163,27 @@ fn render_gallery_tab(
   m : StudioModel,
   ds : @TailwindTokens.DesignSystemSpec,
 ) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
-  let snap = m.snapshot
-  let dur_fast = m.config.durations
-    .get("fast")
-    .unwrap_or(150.0)
-    .round()
-    .to_int()
-  let dur_norm = m.config.durations
-    .get("normal")
-    .unwrap_or(250.0)
-    .round()
-    .to_int()
-  let dur_slow = m.config.durations
-    .get("slow")
-    .unwrap_or(400.0)
-    .round()
-    .to_int()
-
-  let fill_cards : Array[@Ui.ViewNode[StudioMsg, @Ui.NoEnv]] = []
-  for f in snap.fills {
-    fill_cards.push(
-      @UiNative.box(
-        class="flex-1 min-w-0 p-1.5 rounded-(--radius-panel) bg-panel border border-border-soft flex flex-col gap-1",
-        [
-          @UiNative.box(
-            class="w-full h-8 rounded-(--radius-control) bg-[\{f.fill_hex}] text-[\{f.on_hex}] flex items-center justify-center",
-            [
-              @UiNative.label(
-                f.name,
-                class="text-xs font-semibold text-[\{f.on_hex}]",
-              ),
-            ],
-          ),
-          @UiNative.box(class="flex flex-row items-center gap-1", [
-            @UiNative.box(
-              class="w-[7] h-[7] rounded-full bg-[\{f.seed_hex}] shrink-0",
-              [],
-            ),
-            @UiNative.label(
-              "→\{f.fill_hex}",
-              class="text-[9.5px] font-mono text-foreground truncate",
-            ),
-          ]),
-          @UiNative.label(
-            "\{f.wcag}:1·Lc \{f.apca.abs().round().to_int()}",
-            class="text-[9.5px] font-mono text-muted-foreground truncate",
-          ),
-          @UiNative.badge(
-            if f.adjusted {
-              "fill adjusted"
-            } else {
-              "unchanged"
-            },
-            tone=if f.adjusted { "success-soft" } else { "neutral" },
-            design=ds,
-          ),
-        ],
-      ),
-    )
-  }
-
-  let surface_ladder = @UiNative.box(
-    class="w-full flex flex-row rounded-(--radius-panel) border border-border overflow-hidden",
+  @UiNative.box(
+    class="relative flex flex-col gap-6 font-sans",
+    testid="tab-content-gallery",
     [
-      @UiNative.box(
-        class="flex-1 h-16 p-2.5 bg-canvas flex flex-col justify-end",
-        [@UiNative.label("canvas", class="text-xs font-mono text-foreground")],
-      ),
-      @UiNative.box(
-        class="flex-1 h-16 p-2.5 bg-surface border-l border-border-soft flex flex-col justify-end",
-        [@UiNative.label("surface", class="text-xs font-mono text-foreground")],
-      ),
-      @UiNative.box(
-        class="flex-1 h-16 p-2.5 bg-panel border-l border-border-soft flex flex-col justify-end",
-        [@UiNative.label("panel", class="text-xs font-mono text-foreground")],
-      ),
-      @UiNative.box(
-        class="flex-1 h-16 p-2.5 bg-raised border-l border-border-soft flex flex-col justify-end",
-        [@UiNative.label("raised", class="text-xs font-mono text-foreground")],
-      ),
+      gal_hero(m, ds),
+      @UiNative.box(class="grid grid-cols-1 xl:grid-cols-2 gap-6", [
+        gal_buttons(),
+        gal_forms(m, ds),
+      ]),
+      gal_typography(m, ds),
+      @UiNative.box(class="grid grid-cols-1 xl:grid-cols-2 gap-6", [
+        gal_elevation(m, ds),
+        gal_shape(m, ds),
+      ]),
+      gal_motion(ds),
+      @UiNative.box(class="grid grid-cols-1 xl:grid-cols-2 gap-6", [
+        gal_navigation(m),
+        gal_overlays(m),
+      ]),
+      gal_cards(),
+      gal_table(m),
     ],
   )
-
-  let demo_tab_body = match m.gallery_demo_tab {
-    "tokens" =>
-      @UiNative.box(
-        class="p-3 rounded-(--radius-panel) bg-panel border border-border-soft flex flex-col gap-1",
-        [
-          @UiNative.label(
-            "Semantic Token Snapshot",
-            class="text-xs font-bold text-foreground",
-          ),
-          @UiNative.paragraph(
-            "--color-primary: \{snap.semantic_slots[6].1} · --color-surface: \{snap.surface_hex}",
-            class="text-[11px] font-mono text-muted-foreground",
-          ),
-        ],
-      )
-    "activity" =>
-      @UiNative.box(
-        class="p-3 rounded-(--radius-panel) bg-panel border border-border-soft flex flex-col gap-1",
-        [
-          @UiNative.label(
-            "Recent Design Sync",
-            class="text-xs font-bold text-foreground",
-          ),
-          @UiNative.paragraph(
-            "Compiled \{snap.token_count} semantic tokens · Audit \{snap.audit_passed}/\{snap.audit_total} passed.",
-            class="text-xs text-muted-foreground",
-          ),
-        ],
-      )
-    "settings" =>
-      @UiNative.box(
-        class="p-3 rounded-(--radius-panel) bg-panel border border-border-soft flex flex-col gap-1",
-        [
-          @UiNative.label(
-            "Geometry & Material",
-            class="text-xs font-bold text-foreground",
-          ),
-          @UiNative.paragraph(
-            "Surface: \{m.config.shape.surface.name()} · Curve: \{m.config.shape.corner_curve.name()} · Border: \{m.config.shape.border_width}px",
-            class="text-xs text-muted-foreground",
-          ),
-        ],
-      )
-    _ =>
-      @UiNative.box(
-        class="p-3 rounded-(--radius-panel) bg-panel border border-border-soft flex flex-col gap-1",
-        [
-          @UiNative.label(
-            "DesignSystemSpec Pipeline",
-            class="text-xs font-bold text-foreground",
-          ),
-          @UiNative.paragraph(
-            "Every token flows from ColorsDesign OKLCH solver → TailwindTokens → UiKitRecipes → UiAppKit.",
-            class="text-xs text-muted-foreground",
-          ),
-        ],
-      )
-  }
-
-  let alerts_data = [
-    (
-      "deploy", "info", "Deploy succeeded", "Tokens propagated to native target.",
-    ),
-    ("gamut", "warning", "Gamut check", "High-chroma hue clamped smoothly."),
-    (
-      "contrast", "success", "Contrast verified", "12/12 pairs meet active threshold.",
-    ),
-  ]
-  let alert_nodes : Array[@Ui.ViewNode[StudioMsg, @Ui.NoEnv]] = []
-  let mut any_dismissed = false
-  for al in alerts_data {
-    if m.gallery_dismissed_alerts.get(al.0).unwrap_or(false) {
-      any_dismissed = true
-    } else {
-      alert_nodes.push(
-        @UiNative.callout(
-          [
-            @UiNative.box(
-              class="w-full flex flex-row items-center justify-between gap-2",
-              [
-                @UiNative.label(al.3, class="text-xs text-foreground"),
-                @UiNative.kit_button(
-                  "Dismiss",
-                  variant="ghost",
-                  size="sm",
-                  design=ds,
-                  on_press=GalleryDismissAlert(al.0),
-                ),
-              ],
-            ),
-          ],
-          title=al.2,
-          tone=al.1,
-          design=ds,
-        ),
-      )
-    }
-  }
-  if any_dismissed {
-    alert_nodes.push(
-      @UiNative.kit_button(
-        "Restore all alerts",
-        variant="outline",
-        size="sm",
-        design=ds,
-        on_press=GalleryRestoreAlerts,
-      ),
-    )
-  }
-
-  let invoices = [
-    ("INV-2041", "Stripe Treasury", "Paid", "success-soft", 2400),
-    ("INV-2042", "Codex Desktop Sync", "Pending", "warning-soft", 980),
-    ("INV-2043", "HOLT AppKit Pro", "Paid", "success-soft", 1650),
-    ("INV-2044", "Vercel Edge CDN", "Overdue", "destructive-soft", 420),
-    ("INV-2045", "Design Token Audit", "Paid", "info-soft", 760),
-  ]
-  let inv_q = m.gallery_table_filter.trim().to_lower()
-  let inv_rows : Array[@Ui.ViewNode[StudioMsg, @Ui.NoEnv]] = []
-  let mut selected_count = 0
-  let mut selected_sum = 0
-  for inv in invoices {
-    let id = inv.0
-    let customer = inv.1
-    let status = inv.2
-    let tone = inv.3
-    let amt = inv.4
-    let is_sel = m.gallery_selected_invoices.get(id).unwrap_or(false)
-    if is_sel {
-      selected_count += 1
-      selected_sum += amt
-    }
-    if !inv_q.is_empty() &&
-      !id.to_lower().contains(inv_q) &&
-      !customer.to_lower().contains(inv_q) &&
-      !status.to_lower().contains(inv_q) {
-      continue
-    }
-    let row_cls = if is_sel {
-      "w-full px-3 py-2 rounded-lg bg-panel border border-primary flex flex-row items-center justify-between gap-3"
-    } else {
-      "w-full px-3 py-2 rounded-lg bg-surface border border-border-soft flex flex-row items-center justify-between gap-3"
-    }
-    inv_rows.push(
-      @UiNative.row_button(
-        on_press=GalleryToggleInvoice(id),
-        selected=is_sel,
-        testid="invoice-row-\{id}",
-        class=row_cls,
-        [
-          @UiNative.label(
-            if is_sel {
-              "☑ " + id
-            } else {
-              "☐ " + id
-            },
-            class="text-xs font-mono font-semibold text-foreground w-24 shrink-0",
-          ),
-          @UiNative.label(
-            customer,
-            class="text-xs text-foreground flex-1 min-w-0 truncate",
-          ),
-          @UiNative.badge(status, tone~, design=ds),
-          @UiNative.label(
-            "$\{amt}",
-            class="text-xs font-mono font-bold text-foreground w-16 shrink-0",
-          ),
-        ],
-      ),
-    )
-  }
-
-  let spark_bars : Array[@Ui.ViewNode[StudioMsg, @Ui.NoEnv]] = []
-  for h in [22, 28, 25, 34, 30, 38, 42] {
-    spark_bars.push(
-      @UiNative.box(
-        class="flex-1 h-[\{h}] rounded-t-sm bg-primary opacity-85",
-        [],
-      ),
-    )
-  }
-
-  @UiNative.box(class="flex flex-col gap-4", testid="tab-content-gallery", [
-    // Hero Overview Card
-    @UiNative.card(
-      [
-        @UiNative.box(class="w-full flex flex-row gap-5", [
-          @UiNative.box(class="flex-1 min-w-0 flex flex-col gap-2.5", [
-            @UiNative.label(
-              "DESIGN SYSTEM PROGRAM",
-              class="text-[11px] font-semibold tracking-widest text-text-accent",
-            ),
-            @UiNative.label(
-              hero_display_title(m.active_preset_id, m.config.name),
-              class="text-2xl font-bold tracking-tight text-foreground",
-            ),
-            @UiNative.paragraph(
-              "One DesignSystemSpec drives everything below — colors, spacing, radii, corner curve, borders, type, elevation, durations, and springs.",
-              class="text-sm text-muted-foreground",
-            ),
-            @UiNative.box(class="flex flex-row flex-wrap gap-1.5", [
-              @UiNative.badge(
-                if m.config.is_dark {
-                  "dark"
-                } else {
-                  "light"
-                },
-                tone="neutral",
-                design=ds,
-              ),
-              @UiNative.badge(m.config.target.name(), tone="neutral", design=ds),
-              @UiNative.badge(
-                "\{m.config.shape.radius_style.name()} · \{m.config.shape.corner_curve.name()}",
-                tone="neutral",
-                design=ds,
-              ),
-              @UiNative.badge(
-                "\{dur_fast} / \{dur_norm} / \{dur_slow}ms",
-                tone="neutral",
-                design=ds,
-              ),
-            ]),
-            @UiNative.box(class="flex flex-row flex-wrap gap-2 pt-1", [
-              @UiNative.kit_button(
-                "Export to HOLT",
-                variant="primary",
-                design=ds,
-                on_press=JumpToExport,
-              ),
-              @UiNative.kit_button(
-                "Open App Showcase",
-                variant="secondary",
-                design=ds,
-                on_press=SetTab(Showcase),
-              ),
-            ]),
-          ]),
-          @UiNative.box(class="flex-[1.35] min-w-0 flex flex-col gap-2.5", [
-            @UiNative.box(class="flex flex-col gap-1.5", [
-              @UiNative.box(
-                class="flex flex-row items-center justify-between gap-2",
-                [
-                  @UiNative.label(
-                    "HOLT SEMANTIC PALETTE",
-                    class="text-[11px] font-semibold tracking-wider text-muted-foreground",
-                  ),
-                  @UiNative.label(
-                    if m.config.is_dark {
-                      "dark"
-                    } else {
-                      "light"
-                    },
-                    class="text-xs font-mono text-muted-foreground",
-                  ),
-                ],
-              ),
-              render_semantic_slot_row(snap.semantic_slots, 0, 6),
-              render_semantic_slot_row(snap.semantic_slots, 6, 12),
-            ]),
-            @UiNative.box(class="flex flex-col gap-2", [
-              @UiNative.box(
-                class="flex flex-row items-center justify-between gap-2",
-                [
-                  @UiNative.label(
-                    "SOLID FILL SOLVER · APCA + OKLCH",
-                    class="text-[11px] font-semibold tracking-wider text-muted-foreground",
-                  ),
-                  @UiNative.label(
-                    "seed → fill + on-color",
-                    class="text-xs text-muted-foreground",
-                  ),
-                ],
-              ),
-              @UiNative.box(class="w-full flex flex-row gap-2", fill_cards),
-            ]),
-          ]),
-        ]),
-      ],
-      design=ds,
-      extra_class="p-5",
-    ),
-
-    // 2-Column Actions & Forms Row
-    @UiNative.box(class="w-full flex flex-row gap-4 items-start", [
-      @UiNative.card(
-        [
-          @UiNative.label(
-            "ACTIONS",
-            class="text-[11px] font-semibold tracking-widest text-text-accent",
-          ),
-          @UiNative.label(
-            "Buttons & Badges",
-            class="text-xl font-bold text-foreground",
-          ),
-          @UiNative.paragraph(
-            "Solid fills carry a perceptually chosen on-color across styles and contrast targets.",
-            class="text-xs text-muted-foreground",
-          ),
-          @UiNative.box(
-            class="flex flex-row flex-wrap items-center gap-2 pt-1",
-            [
-              @UiNative.with_testid(
-                @UiNative.kit_button(
-                  "Primary",
-                  variant="primary",
-                  design=ds,
-                  on_press=GalleryShowToast(
-                    "Primary", "Primary action triggered",
-                  ),
-                ),
-                "gallery-primary-btn",
-              ),
-              @UiNative.kit_button("Secondary", variant="secondary", design=ds),
-              @UiNative.kit_button("Outline", variant="outline", design=ds),
-              @UiNative.kit_button("Ghost", variant="ghost", design=ds),
-              @UiNative.kit_button("Delete", variant="danger", design=ds),
-            ],
-          ),
-          @UiNative.box(class="flex flex-row flex-wrap items-center gap-2", [
-            @UiNative.kit_button("✓ Approve", variant="success", design=ds),
-            @UiNative.kit_button("Review", variant="warning", design=ds),
-            @UiNative.kit_button("Details", variant="info", design=ds),
-            @UiNative.kit_button(
-              "Disabled",
-              variant="primary",
-              disabled=true,
-              design=ds,
-            ),
-          ]),
-          @UiNative.box(class="flex flex-row flex-wrap items-center gap-2", [
-            @UiNative.kit_button(
-              "Small",
-              variant="primary",
-              size="sm",
-              design=ds,
-            ),
-            @UiNative.kit_button(
-              "Medium",
-              variant="primary",
-              size="md",
-              design=ds,
-            ),
-            @UiNative.kit_button(
-              "Large",
-              variant="primary",
-              size="lg",
-              design=ds,
-            ),
-            @UiNative.kit_button("+", variant="secondary", size="sm", design=ds),
-          ]),
-          @UiNative.separator(design=ds),
-          @UiNative.label(
-            "BADGES & STATUS",
-            class="text-[11px] font-semibold tracking-wider text-muted-foreground",
-          ),
-          @UiNative.box(class="flex flex-row flex-wrap items-center gap-2", [
-            @UiNative.badge("Primary", tone="primary", design=ds),
-            @UiNative.badge("Success", tone="success", design=ds),
-            @UiNative.badge("Warning", tone="warning", design=ds),
-            @UiNative.badge("Danger", tone="destructive", design=ds),
-            @UiNative.badge("Info", tone="info", design=ds),
-            @UiNative.badge("Neutral", tone="neutral", design=ds),
-          ]),
-          @UiNative.box(class="flex flex-row flex-wrap items-center gap-2", [
-            @UiNative.badge("Healthy", tone="success-soft", dot=true, design=ds),
-            @UiNative.badge(
-              "Degraded",
-              tone="warning-soft",
-              dot=true,
-              design=ds,
-            ),
-            @UiNative.badge(
-              "Down",
-              tone="destructive-soft",
-              dot=true,
-              design=ds,
-            ),
-            @UiNative.badge("Syncing", tone="info-soft", dot=true, design=ds),
-            @UiNative.kbd("⌘K", design=ds),
-            @UiNative.avatar("UK", size="sm", tone="accent", design=ds),
-          ]),
-        ],
-        design=ds,
-        extra_class="flex-1 min-w-0 p-5 gap-2.5",
-      ),
-      @UiNative.card(
-        [
-          @UiNative.label(
-            "INPUTS",
-            class="text-[11px] font-semibold tracking-widest text-text-accent",
-          ),
-          @UiNative.label(
-            "Form Controls",
-            class="text-xl font-bold text-foreground",
-          ),
-          @UiNative.paragraph(
-            "Fields, selection controls, switches, sliders, and synced progress.",
-            class="text-xs text-muted-foreground",
-          ),
-          @UiNative.box(class="w-full flex flex-row gap-3 pt-1", [
-            @UiNative.box(class="flex-1 min-w-0", [
-              @UiNative.field(
-                @UiNative.with_testid(
-                  @UiKit.input(
-                    value=m.gallery_input,
-                    placeholder="Workspace name",
-                    design=ds,
-                    on_input=fn(s) { GallerySetInput(s) },
-                  ),
-                  "gallery-input",
-                ),
-                label="Workspace name",
-                design=ds,
-              ),
-            ]),
-            @UiNative.box(class="flex-1 min-w-0", [
-              @UiNative.field(
-                @UiNative.with_testid(
-                  @UiNative.select(
-                    [
-                      ("us-east", "us-east · Virginia"),
-                      ("eu-central", "eu-central · Frankfurt"),
-                      ("ap-northeast", "ap-northeast · Tokyo"),
-                      ("ap-southeast", "ap-southeast · Singapore"),
-                    ],
-                    value=m.gallery_region,
-                    open=m.gallery_region_open,
-                    design=ds,
-                    extra_class="w-full min-w-0",
-                    on_toggle=GalleryToggleRegion,
-                    on_select=fn(v) { GallerySetRegion(v) },
-                  ),
-                  "gallery-region-select",
-                ),
-                label="Region",
-                design=ds,
-              ),
-            ]),
-          ]),
-          @UiNative.box(class="w-full flex flex-row gap-3", [
-            @UiNative.box(class="flex-1 min-w-0", [
-              @UiNative.field(
-                @UiKit.input(value=m.gallery_email, invalid=true, design=ds, on_input=fn(
-                  s,
-                ) {
-                  GallerySetEmail(s)
-                }),
-                label="Email",
-                error="Enter e.g. design@opraying.dev",
-                design=ds,
-              ),
-            ]),
-            @UiNative.box(class="flex-1 min-w-0", [
-              @UiNative.field(
-                @UiKit.input(
-                  value="sk-live-••••••••",
-                  disabled=true,
-                  design=ds,
-                ),
-                label="API key",
-                hint="Managed by your organization.",
-                design=ds,
-              ),
-            ]),
-          ]),
-          @UiNative.box(class="w-full flex flex-row gap-4 pt-1", [
-            @UiNative.box(class="flex-1 min-w-0 flex flex-col gap-2", [
-              @UiNative.label(
-                "CHECKBOXES",
-                class="text-[11px] font-semibold tracking-wider text-muted-foreground",
-              ),
-              @UiNative.with_testid(
-                @UiNative.kit_checkbox(
-                  checked=m.gallery_checked_wcag,
-                  label="Enforce WCAG contrast",
-                  design=ds,
-                  on_toggle=GalleryToggleWcag,
-                ),
-                "gallery-checkbox",
-              ),
-              @UiNative.kit_checkbox(
-                checked=m.gallery_checked_dark,
-                label="Ship dark appearance",
-                design=ds,
-                on_toggle=GalleryToggleDark,
-              ),
-              @UiNative.kit_checkbox(
-                checked=m.gallery_checked_corners,
-                label="Use continuous corners",
-                design=ds,
-                on_toggle=GalleryToggleCorners,
-              ),
-            ]),
-            @UiNative.box(class="flex-1 min-w-0 flex flex-col gap-2", [
-              @UiNative.label(
-                "RADIO GROUP",
-                class="text-[11px] font-semibold tracking-wider text-muted-foreground",
-              ),
-              @UiNative.radio_group(
-                [
-                  ("compact", "Compact"),
-                  ("comfortable", "Comfortable"),
-                  ("spacious", "Spacious"),
-                ],
-                value=m.gallery_radio,
-                design=ds,
-                on_change=fn(v) { GallerySetRadio(v) },
-              ),
-            ]),
-          ]),
-          @UiNative.box(
-            class="w-full flex flex-row items-center justify-between gap-3 p-3 rounded-(--radius-panel) bg-panel border border-border-soft",
-            [
-              @UiNative.box(class="flex flex-col min-w-0", [
-                @UiNative.label(
-                  "Reduce motion",
-                  class="text-xs font-semibold text-foreground",
-                ),
-                @UiNative.label(
-                  "Swap springs for short fades.",
-                  class="text-[11px] text-muted-foreground",
-                ),
-              ]),
-              @UiNative.kit_switch(
-                checked=m.gallery_switch_motion,
-                label="Reduce motion",
-                design=ds,
-                on_toggle=GalleryToggleMotion,
-              ),
-            ],
-          ),
-          @UiNative.box(
-            class="w-full flex flex-row items-center justify-between gap-3 p-3 rounded-(--radius-panel) bg-panel border border-border-soft",
-            [
-              @UiNative.box(class="flex flex-col min-w-0", [
-                @UiNative.label(
-                  "Autosave drafts",
-                  class="text-xs font-semibold text-foreground",
-                ),
-                @UiNative.label(
-                  "Keeps your workspace synced.",
-                  class="text-[11px] text-muted-foreground",
-                ),
-              ]),
-              @UiNative.with_testid(
-                @UiNative.kit_switch(
-                  checked=m.gallery_switch_autosave,
-                  label="Autosave drafts",
-                  design=ds,
-                  on_toggle=GalleryToggleAutosave,
-                ),
-                "gallery-switch",
-              ),
-            ],
-          ),
-          @UiNative.box(class="flex flex-col gap-1.5 pt-1", [
-            @UiNative.with_testid(
-              @UiNative.kit_slider(
-                value=m.gallery_slider,
-                min=0.0,
-                max=100.0,
-                step=1.0,
-                label="Sampling slider",
-                design=ds,
-                on_change=fn(v) { GallerySetSlider(v) },
-              ),
-              "gallery-slider",
-            ),
-            @UiNative.kit_progress(
-              value=m.gallery_slider / 100.0,
-              label="Synced Progress (\{m.gallery_slider.round().to_int()}%)",
-              design=ds,
-            ),
-          ]),
-        ],
-        design=ds,
-        extra_class="flex-1 min-w-0 p-5 gap-2.5",
-      ),
-    ]),
-
-    // Elevation, Shadows, Surface Ladder, Gradient, Focus Ring & Typography Scale Card
-    @UiNative.card(
-      [
-        @UiNative.box(class="w-full flex flex-row gap-3", [
-          @UiNative.box(
-            class="flex-1 min-w-0 p-3 rounded-(--radius-panel) bg-card border border-border-soft shadow-xs flex flex-col gap-1",
-            [
-              @UiNative.label(
-                "shadow-xs",
-                class="text-xs font-mono font-semibold text-foreground",
-              ),
-              @UiNative.label(
-                "Resting card",
-                class="text-[11px] text-muted-foreground",
-              ),
-            ],
-          ),
-          @UiNative.box(
-            class="flex-1 min-w-0 p-3 rounded-(--radius-panel) bg-card border border-border-soft shadow-sm flex flex-col gap-1",
-            [
-              @UiNative.label(
-                "shadow-sm",
-                class="text-xs font-mono font-semibold text-foreground",
-              ),
-              @UiNative.label(
-                "Subtle lift",
-                class="text-[11px] text-muted-foreground",
-              ),
-            ],
-          ),
-          @UiNative.box(
-            class="flex-1 min-w-0 p-3 rounded-(--radius-panel) bg-card border border-border-soft shadow-md flex flex-col gap-1",
-            [
-              @UiNative.label(
-                "shadow-md",
-                class="text-xs font-mono font-semibold text-foreground",
-              ),
-              @UiNative.label(
-                "Popover depth",
-                class="text-[11px] text-muted-foreground",
-              ),
-            ],
-          ),
-          @UiNative.box(
-            class="flex-1 min-w-0 p-3 rounded-(--radius-panel) bg-card border border-border-soft shadow-lg flex flex-col gap-1",
-            [
-              @UiNative.label(
-                "shadow-lg",
-                class="text-xs font-mono font-semibold text-foreground",
-              ),
-              @UiNative.label(
-                "Modal floating",
-                class="text-[11px] text-muted-foreground",
-              ),
-            ],
-          ),
-          @UiNative.box(
-            class="flex-1 min-w-0 p-3 rounded-(--radius-panel) bg-card border border-border-soft shadow-(--shadow-card) flex flex-col gap-1",
-            [
-              @UiNative.label(
-                "shadow-card",
-                class="text-xs font-mono font-semibold text-foreground",
-              ),
-              @UiNative.label(
-                "Active recipe",
-                class="text-[11px] text-muted-foreground",
-              ),
-            ],
-          ),
-        ]),
-        @UiNative.box(class="w-full flex flex-row gap-5 items-start pt-1", [
-          @UiNative.box(class="flex-1 min-w-0 flex flex-col gap-2.5", [
-            @UiNative.label(
-              "SURFACE LADDER (HOLT)",
-              class="text-[11px] font-semibold tracking-wider text-muted-foreground",
-            ),
-            surface_ladder,
-            @UiNative.box(
-              class="w-full p-3.5 rounded-(--radius-panel) bg-gradient-to-r from-primary to-info text-primary-foreground flex flex-row items-center justify-between gap-3",
-              [
-                @UiNative.box(class="flex flex-col gap-0.5 min-w-0", [
-                  @UiNative.label(
-                    "Linear Gradient · Primary → Info",
-                    class="text-xs font-semibold text-primary-foreground",
-                  ),
-                  @UiNative.label(
-                    "Native CAGradientLayer driven by FabricStyle tokens.",
-                    class="text-[11px] text-primary-foreground opacity-90",
-                  ),
-                ]),
-                @UiNative.box(
-                  class="px-2.5 py-1 rounded-(--radius-control) bg-card text-foreground outline-2 outline-offset-2 outline-ring shrink-0",
-                  [
-                    @UiNative.label(
-                      "Focus Ring",
-                      class="text-[11px] font-mono font-semibold text-foreground",
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ]),
-          @UiNative.box(class="flex-1 min-w-0 flex flex-col gap-2.5", [
-            @UiNative.label(
-              "RADIUS & TYPOGRAPHY SCALE",
-              class="text-[11px] font-semibold tracking-wider text-muted-foreground",
-            ),
-            @UiNative.box(class="w-full flex flex-row gap-3", [
-              @UiNative.box(
-                class="flex-1 h-11 bg-primary text-primary-foreground rounded-(--radius-control) flex items-center justify-center",
-                [
-                  @UiNative.label(
-                    "control",
-                    class="text-xs font-semibold text-primary-foreground",
-                  ),
-                ],
-              ),
-              @UiNative.box(
-                class="flex-1 h-11 bg-panel border border-border rounded-(--radius-panel) flex items-center justify-center",
-                [
-                  @UiNative.label(
-                    "panel",
-                    class="text-xs font-semibold text-foreground",
-                  ),
-                ],
-              ),
-              @UiNative.box(
-                class="flex-1 h-11 bg-card border border-border shadow-(--shadow-card) rounded-(--radius-card) flex items-center justify-center",
-                [
-                  @UiNative.label(
-                    "card",
-                    class="text-xs font-semibold text-foreground",
-                  ),
-                ],
-              ),
-            ]),
-            @UiNative.box(
-              class="w-full p-3 rounded-(--radius-panel) bg-panel border border-border-soft flex flex-col gap-1.5",
-              [
-                @UiNative.label(
-                  "Display 32 · One token table drives native & web",
-                  class="text-2xl font-bold tracking-tight text-foreground truncate",
-                ),
-                @UiNative.box(
-                  class="w-full flex flex-row flex-wrap items-baseline justify-between gap-2",
-                  [
-                    @UiNative.label(
-                      "Heading 18",
-                      class="text-lg font-semibold text-foreground",
-                    ),
-                    @UiNative.label("Body 14", class="text-sm text-foreground"),
-                    @UiNative.label(
-                      "Caption 12",
-                      class="text-xs text-muted-foreground",
-                    ),
-                    @UiNative.label(
-                      "DesignSystemSpec::oklch()",
-                      class="text-xs font-mono text-text-accent",
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ]),
-        ]),
-      ],
-      title="Elevation, Surface Ladder & Native FX",
-      design=ds,
-      extra_class="p-5 gap-3",
-    ),
-
-    // Tabs, Accordion & Navigation + Overlays & Alerts Row
-    @UiNative.box(class="w-full flex flex-row gap-4 items-start", [
-      @UiNative.card(
-        [
-          @UiNative.tabs(
-            [
-              ("overview", "Overview"),
-              ("tokens", "Tokens"),
-              ("activity", "Activity"),
-              ("settings", "Settings"),
-            ],
-            active=m.gallery_demo_tab,
-            design=ds,
-            on_select=fn(v) { GallerySetDemoTab(v) },
-          ),
-          demo_tab_body,
-          @UiNative.accordion(
-            [
-              {
-                id: "tokens",
-                title: "How are on-colors chosen for solid fills?",
-                open: m.gallery_accordion_open == "tokens",
-                body: @UiNative.empty_state(
-                  title="APCA + OKLCH Solver",
-                  detail="White unless background L* >= 0.76 and APCA prefers dark ink.",
-                  design=ds,
-                ),
-              },
-              {
-                id: "export",
-                title: "What does the HOLT export emit?",
-                open: m.gallery_accordion_open == "export",
-                body: @UiNative.paragraph(
-                  "Emits DesignSystemSpec JSON, MoonBit source, and Tailwind v4 CSS @theme variables.",
-                  class="text-xs text-muted-foreground",
-                ),
-              },
-            ],
-            design=ds,
-            on_toggle=fn(id) { GalleryToggleAccordion(id) },
-          ),
-          @UiNative.box(
-            class="w-full flex flex-row flex-wrap items-center justify-between gap-2 pt-1",
-            [
-              @UiNative.breadcrumb(
-                [
-                  ("holt", "holt"),
-                  ("design-system", "design-system"),
-                  ("tokens", "tokens"),
-                ],
-                design=ds,
-              ),
-              @UiNative.pagination(
-                page=m.gallery_page,
-                total_pages=3,
-                design=ds,
-                on_page=fn(p) { GallerySetPage(p) },
-              ),
-            ],
-          ),
-        ],
-        title="Tabs, Accordion & Navigation",
-        design=ds,
-        extra_class="flex-1 min-w-0 p-5 gap-2.5",
-      ),
-      @UiNative.card(
-        [
-          @UiNative.box(class="flex flex-row flex-wrap items-center gap-2", [
-            @UiNative.with_testid(
-              @UiNative.kit_button(
-                "Open Dialog",
-                variant="primary",
-                size="sm",
-                design=ds,
-                on_press=GallerySetDialogOpen(true),
-              ),
-              "gallery-open-dialog-btn",
-            ),
-            @UiNative.kit_button(
-              "Success Toast",
-              variant="secondary",
-              size="sm",
-              design=ds,
-              on_press=GalleryShowToast(
-                "Synced", "DesignSystemSpec tokens synced!",
-              ),
-            ),
-            @UiNative.kit_button(
-              "Simulate Progress",
-              variant="outline",
-              size="sm",
-              design=ds,
-              on_press=GallerySimulateProgress,
-            ),
-          ]),
-          @UiNative.box(class="w-full flex flex-col gap-2", alert_nodes),
-          @UiNative.box(
-            class="w-full p-3 rounded-(--radius-panel) bg-surface border border-border-soft flex flex-row items-center gap-3",
-            [
-              @UiNative.skeleton(
-                variant="avatar",
-                design=ds,
-                extra_class="w-10 h-10 rounded-full bg-raised shrink-0",
-              ),
-              @UiNative.box(class="flex-1 min-w-0 flex flex-col gap-1.5", [
-                @UiNative.skeleton(
-                  variant="text",
-                  design=ds,
-                  extra_class="h-3 w-3/4 rounded-md bg-raised",
-                ),
-                @UiNative.skeleton(
-                  variant="text",
-                  design=ds,
-                  extra_class="h-3 w-1/2 rounded-md bg-raised",
-                ),
-              ]),
-            ],
-          ),
-        ],
-        title="Overlays, Alerts & Skeleton",
-        design=ds,
-        extra_class="flex-1 min-w-0 p-5 gap-2.5",
-      ),
-    ]),
-
-    // 3 Real Cards Row (Pricing, Team Profile, Stat Metric)
-    @UiNative.box(class="w-full flex flex-row gap-4 items-stretch", [
-      @UiNative.card(
-        [
-          @UiNative.box(
-            class="flex flex-row items-center justify-between gap-2",
-            [
-              @UiNative.label(
-                "Team plan",
-                class="text-base font-bold text-foreground",
-              ),
-              @UiNative.badge("Popular", tone="info-soft", design=ds),
-            ],
-          ),
-          @UiNative.label(
-            "$24 / seat / month",
-            class="text-lg font-bold font-mono text-text-accent",
-          ),
-          @UiNative.label(
-            "✓ Unlimited themes · OKLCH solver",
-            class="text-xs text-muted-foreground",
-          ),
-          @UiNative.label(
-            "✓ MoonBit + Tailwind v4 export",
-            class="text-xs text-muted-foreground",
-          ),
-          @UiNative.kit_button(
-            "Start 14-day trial →",
-            variant="primary",
-            size="sm",
-            design=ds,
-            on_press=GalleryShowToast("Trial", "Started 14-day Pro trial"),
-          ),
-        ],
-        design=ds,
-        extra_class="flex-1 min-w-0 p-4 gap-2",
-      ),
-      @UiNative.card(
-        [
-          @UiNative.box(class="flex flex-row items-center gap-2.5", [
-            @UiNative.avatar("ML", size="md", tone="accent", design=ds),
-            @UiNative.box(class="flex flex-col min-w-0 flex-1", [
-              @UiNative.label(
-                "Mara Lindqvist",
-                class="text-sm font-bold text-foreground truncate",
-              ),
-              @UiNative.label(
-                "Design Systems Lead",
-                class="text-xs text-muted-foreground truncate",
-              ),
-            ]),
-            @UiNative.badge("Online", tone="success-soft", dot=true, design=ds),
-          ]),
-          @UiNative.paragraph(
-            "“Calibrating luminance in OKLCH eliminated half our contrast bugs.”",
-            class="text-xs text-muted-foreground",
-          ),
-          @UiNative.box(
-            class="flex flex-row items-center justify-between gap-2 pt-1",
-            [
-              @UiNative.box(class="flex flex-row items-center gap-1", [
-                @UiNative.avatar("AL", size="sm", tone="neutral", design=ds),
-                @UiNative.avatar("MJ", size="sm", tone="accent", design=ds),
-                @UiNative.avatar("RS", size="sm", tone="neutral", design=ds),
-              ]),
-              @UiNative.kit_button(
-                "Message",
-                variant="outline",
-                size="sm",
-                design=ds,
-                on_press=SetTab(Showcase),
-              ),
-            ],
-          ),
-        ],
-        design=ds,
-        extra_class="flex-1 min-w-0 p-4 gap-2",
-      ),
-      @UiNative.card(
-        [
-          @UiNative.box(
-            class="flex flex-row items-center justify-between gap-2",
-            [
-              @UiNative.label(
-                "Audit pass rate",
-                class="text-sm font-bold text-foreground",
-              ),
-              @UiNative.badge("+4.2%", tone="success-soft", design=ds),
-            ],
-          ),
-          @UiNative.label(
-            "98.6%",
-            class="text-2xl font-bold font-mono text-foreground",
-          ),
-          @UiNative.box(
-            class="w-full h-[46] flex flex-row items-end gap-1.5 pt-1",
-            spark_bars,
-          ),
-          @UiNative.label(
-            "12 pairs · \{m.config.target.name()} · last 30 days",
-            class="text-[11px] text-muted-foreground",
-          ),
-        ],
-        design=ds,
-        extra_class="flex-1 min-w-0 p-4 gap-2",
-      ),
-    ]),
-
-    // Filterable Invoice Data Table
-    @UiNative.card(
-      [
-        @UiNative.box(
-          class="w-full flex flex-row items-center justify-between gap-3",
-          [
-            @UiNative.with_testid(
-              @UiKit.input(
-                value=m.gallery_table_filter,
-                placeholder="Filter invoices…",
-                design=ds,
-                on_input=fn(v) { GallerySetTableFilter(v) },
-                extra_class="w-[260] h-8 text-xs",
-              ),
-              "invoice-filter-input",
-            ),
-            @UiNative.label(
-              "Selected \{selected_count} · Total $\{selected_sum}",
-              class="text-xs font-mono text-foreground",
-            ),
-          ],
-        ),
-        @UiNative.box(class="w-full flex flex-col gap-1.5", inv_rows),
-      ],
-      title="Data Table · Filterable Invoices",
-      detail="Click any row to toggle selection; status badges & currency totals react immediately.",
-      design=ds,
-      extra_class="p-5 gap-2.5",
-    ),
-  ])
 }
