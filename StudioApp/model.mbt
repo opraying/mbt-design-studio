@@ -165,6 +165,7 @@ fn StudioModel::with_config(
 ) -> StudioModel {
   let snapshot = @StudioCore.compute_snapshot(cfg)
   hub.set_scoped_design("preview", snapshot.design, dark=cfg.is_dark)
+  hub.set_scoped_design("chrome", snapshot.chrome_design, dark=cfg.is_dark)
   { ..self, config: cfg, snapshot, active_preset_id: preset_id, dirty, }
 }
 
@@ -200,6 +201,7 @@ pub fn studio_app_with(
       let snapshot = @StudioCore.compute_snapshot(cfg)
       hub.set_design_system(snapshot.chrome_design)
       hub.set_scoped_design("preview", snapshot.design, dark=cfg.is_dark)
+      hub.set_scoped_design("chrome", snapshot.chrome_design, dark=cfg.is_dark)
       let open_sections : Map[String, Bool] = Map([
         ("theme", true),
         ("appearance", true),
@@ -706,7 +708,10 @@ pub fn studio_app_with(
       }
     },
     view=fn(_ctx, m) {
-      @UiNative.box(
+      // Rail and shell share the "chrome" scope (theme colours, stock shape);
+      // the Gallery / Showcase bodies re-scope to "preview" below.
+      @UiNative.theme_scope(
+        "chrome",
         class="flex flex-row w-full h-full bg-background text-foreground",
         testid="studio-shell",
         [render_sidebar(m), render_workspace(m)],

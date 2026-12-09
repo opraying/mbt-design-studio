@@ -22,16 +22,18 @@ test "StudioApp mounts, switches presets/tabs/scales/gallery/showcase, saves/pin
   let sidebar_vis_before = host.visuals_of(sidebar_id).unwrap()
   let preview_vis_before = host.visuals_of(preview_id).unwrap()
 
-  // Switch preset to Tokyo 90s ("vaporwave-pixel", prefers dark!) -> preview scope changes, inspector chrome stays steady
+  // Switch preset to Tokyo 90s ("vaporwave-pixel", prefers dark!): like the Web
+  // page, the rail and shell take the theme's colours ("chrome" scope, stock
+  // shape) while the preview regions take the full DesignSystemSpec.
   let tokyo_btn = host.node_by_testid("preset-vaporwave-pixel").unwrap()
   host.click(tokyo_btn)
   assert_eq(root.model().active_preset_id, "vaporwave-pixel")
   assert_true(root.model().config.is_dark)
   let sidebar_vis_after = host.visuals_of(sidebar_id).unwrap()
   let preview_vis_after = host.visuals_of(preview_id).unwrap()
-  assert_eq(
-    sidebar_vis_before.view.background,
-    sidebar_vis_after.view.background,
+  assert_true(hub.scoped_design("chrome") is Some(_))
+  assert_true(
+    sidebar_vis_before.view.background != sidebar_vis_after.view.background,
   )
   assert_true(
     preview_vis_before.view.background != preview_vis_after.view.background,

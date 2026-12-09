@@ -795,7 +795,12 @@ fn render_sidebar(m : StudioModel) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
     sec_open("theme"),
     [
       @UiNative.text_field(
-        value=cfg.name,
+        // Web names a freshly applied signature style "<label> · <name>".
+        value=match @StudioCore.find_preset_config(m.active_preset_id) {
+          Some(p) if p.name == cfg.name =>
+            hero_display_title(m.active_preset_id, cfg.name)
+          _ => cfg.name
+        },
         on_edit=fn(v) { SetThemeName(v) },
         class="w-full px-2.5 py-1.5 rounded-lg bg-control text-foreground border border-border text-xs font-semibold outline-none focus:ring-2 focus:ring-ring",
         testid="theme-name-input",

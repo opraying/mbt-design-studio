@@ -571,8 +571,37 @@ pub fn compute_snapshot(cfg : StudioConfig) -> StudioSnapshot {
   let ink = active_seed.ink
   let design = cfg.to_design_spec()
   let semantic_design = cfg.to_semantic_spec()
+  // Studio chrome (rail + workspace shell) mirrors the Web page: the edited
+  // theme's *colours* on stock Tailwind shape, type and elevation. Only the
+  // preview regions carry the full DesignSystemSpec.
+  // Same derivation as the Web's `:root` variables (`chromeThemeCss`): a
+  // WCAG-guarded plain surface scheme from the active seed, so the tool stays
+  // readable whatever the preview style does. It is solved for the active
+  // mode only, hence the same map on both sides.
+  let chrome_target = match cfg.target {
+    @TailwindTokens.ContrastTarget::High => cfg.target
+    _ => @TailwindTokens.ContrastTarget::Standard
+  }
+  let chrome_tokens = @TailwindTokens.surface_scheme_to_token_map(
+    @TailwindTokens.apply_contrast_target(
+      @ColorsDesign.generate_surface_scheme({
+        ..active_seed,
+        enforce_wcag: true,
+      }),
+      chrome_target,
+    ),
+  )
+  let chrome_base = @TailwindTokens.default_design_system()
   let chrome_design = @UiKitRecipes.with_kit_parts(
-    @TailwindTokens.shadcn_design_system(),
+    @TailwindTokens.DesignSystemSpec::new(
+      name="studio-chrome",
+      tokens={
+        ..chrome_base.tokens,
+        light: chrome_tokens,
+        dark: chrome_tokens,
+      },
+      parts=chrome_base.parts,
+    ),
   )
 
   let hues = [

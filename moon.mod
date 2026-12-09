@@ -32,10 +32,10 @@ description = "Cross-platform Design System Studio (OKLCH/WCAG/APCA color solver
 import {
   "opraying/colors@0.4.1",
   "opraying/tailwind@0.5.5",
-  "opraying/fabric@0.5.10",
+  "opraying/fabric@0.5.11",
   "opraying/ui@0.5.3",
-  "opraying/ui-kit@0.4.5",
-  "opraying/ui-native@0.10.9",
+  "opraying/ui-kit@0.4.6",
+  "opraying/ui-native@0.10.10",
   "opraying/js@0.2.2",
   "opraying/objc2@0.9.1",
 }

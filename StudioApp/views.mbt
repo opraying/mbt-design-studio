@@ -146,8 +146,15 @@ fn render_workspace(m : StudioModel) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
   let preview_ds = m.snapshot.design
   let body = match m.active_tab {
     Scales => render_scales_tab(m, preview_ds)
-    Gallery => render_gallery_tab(m, preview_ds)
-    Showcase => render_showcase_tab(m, preview_ds)
+    // Web: `#view-components` / `#view-app` are `[data-ds-preview]` regions.
+    Gallery =>
+      @UiNative.theme_scope("preview", class="flex flex-col text-label", [
+        render_gallery_tab(m, preview_ds),
+      ])
+    Showcase =>
+      @UiNative.theme_scope("preview", class="flex flex-col text-label", [
+        render_showcase_tab(m, preview_ds),
+      ])
   }
 
   // Web #view-tabs: the sliding #view-indicator (bg-card shadow-sm) is expressed as the
@@ -289,9 +296,8 @@ fn render_workspace(m : StudioModel) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
     )
   }
 
-  @UiNative.theme_scope(
-    "preview",
-    class="flex flex-col flex-1 min-w-0 h-full bg-canvas text-label",
+  @UiNative.box(
+    class="flex flex-col flex-1 min-w-0 h-full bg-background text-foreground",
     testid="preview-workspace",
     [
       @UiNative.scroll(
