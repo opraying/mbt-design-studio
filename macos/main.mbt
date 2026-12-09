@@ -124,6 +124,7 @@ fn schedule_automation(
             None => ()
           }
           assert_cond(
+            surface.capture_window_composited_png(png_path) ||
             surface.capture_window_png(png_path),
             "capture_window_png failed for " + png_path,
           )
@@ -141,6 +142,8 @@ fn schedule_automation(
 
 ///|
 fn main {
+  // Web parity: CSS `-webkit-font-smoothing: antialiased` (must precede NSApp init).
+  @UiAppKit.set_text_font_smoothing(false)
   let args = @env.args()
   let mut smoke = false
   let mut preset_id = "material-tonal"
