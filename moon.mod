@@ -35,7 +35,7 @@ import {
   "opraying/fabric@0.5.19",
   "opraying/ui@0.5.3",
   "opraying/ui-kit@0.5.2",
-  "opraying/ui-native@0.11.0",
+  "opraying/ui-native@0.11.1",
   "opraying/js@0.2.2",
   "opraying/objc2@0.9.3",
 }
