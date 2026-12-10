@@ -37,7 +37,7 @@ import {
   "opraying/reconciler@0.1.5",
   "opraying/ui@0.5.3",
   "opraying/ui-kit@0.5.10",
-  "opraying/ui-host@0.1.14",
+  "opraying/ui-host@0.1.15",
   "opraying/ui-native@0.12.13",
   "opraying/js@0.2.2",
   "opraying/objc2@0.9.5",

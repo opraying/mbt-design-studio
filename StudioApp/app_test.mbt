@@ -540,3 +540,115 @@ test "Keyed swatch click and memoized toggles avoid full subtree rebuilds while 
 
   root.dispose()
 }
+
+///|
+test "Unparked keep_alive tabs restyle accent and radius to match fresh mount" {
+  // Direction 1: park Gallery while on Scales, mutate same-mode accent + radius, then unpark Gallery.
+  let hub = @UiNative.DeviceHub::new()
+  hub.set_dimensions({ width: 1280.0, height: 820.0, scale: 2.0, })
+  let host = @UiNativeTesting.MockNativeHost::new(
+    viewport_w=1280.0,
+    viewport_h=820.0,
+    scale=2.0,
+  )
+  let root = @UiNativeReconciler.mount_root(
+    host.host_ops(),
+    @StudioApp.studio_app_with(hub, preset_id="cupertino-glass", tab=Scales),
+    (),
+    device=hub,
+  )
+  root.send(SetTab(Gallery))
+  let btn_before = host
+    .visuals_of(host.node_by_testid("gallery-primary-btn").unwrap())
+    .unwrap().view
+  let sw_before = host
+    .visuals_of(host.node_by_testid("gallery-switch").unwrap())
+    .unwrap().view
+
+  // Park Gallery by returning to Scales, then apply same-mode accent + radius mutations.
+  root.send(SetTab(Scales))
+  root.send(SetSeedHex("accent", "#e11d48"))
+  root.send(SetRadiusStyle("sharp"))
+  let copy_rose = host
+    .visuals_of(host.node_by_testid("copy-mbt-btn").unwrap())
+    .unwrap().view
+
+  // Unpark Gallery and compare against a fresh Gallery mount with identical mutations.
+  root.send(SetTab(Gallery))
+  let btn_unparked = host
+    .visuals_of(host.node_by_testid("gallery-primary-btn").unwrap())
+    .unwrap().view
+  let sw_unparked = host
+    .visuals_of(host.node_by_testid("gallery-switch").unwrap())
+    .unwrap().view
+
+  let fresh_gal_hub = @UiNative.DeviceHub::new()
+  fresh_gal_hub.set_dimensions({ width: 1280.0, height: 820.0, scale: 2.0, })
+  let fresh_gal_host = @UiNativeTesting.MockNativeHost::new(
+    viewport_w=1280.0,
+    viewport_h=820.0,
+    scale=2.0,
+  )
+  let fresh_gal_root = @UiNativeReconciler.mount_root(
+    fresh_gal_host.host_ops(),
+    @StudioApp.studio_app_with(
+      fresh_gal_hub,
+      preset_id="cupertino-glass",
+      tab=Gallery,
+    ),
+    (),
+    device=fresh_gal_hub,
+  )
+  fresh_gal_root.send(SetSeedHex("accent", "#e11d48"))
+  fresh_gal_root.send(SetRadiusStyle("sharp"))
+  let btn_fresh = fresh_gal_host
+    .visuals_of(fresh_gal_host.node_by_testid("gallery-primary-btn").unwrap())
+    .unwrap().view
+  let sw_fresh = fresh_gal_host
+    .visuals_of(fresh_gal_host.node_by_testid("gallery-switch").unwrap())
+    .unwrap().view
+  fresh_gal_root.dispose()
+
+  assert_true(btn_unparked.background != btn_before.background)
+  assert_true(sw_unparked.background != sw_before.background)
+  assert_eq(btn_unparked.background, btn_fresh.background)
+  assert_eq(btn_unparked.corner_radii, btn_fresh.corner_radii)
+  assert_eq(sw_unparked.background, sw_fresh.background)
+
+  // Direction 2: Scales is now parked while on Gallery; mutate accent -> green and unpark Scales.
+  root.send(SetSeedHex("accent", "#16a34a"))
+  root.send(SetTab(Scales))
+  let copy_unparked = host
+    .visuals_of(host.node_by_testid("copy-mbt-btn").unwrap())
+    .unwrap().view
+
+  let fresh_sc_hub = @UiNative.DeviceHub::new()
+  fresh_sc_hub.set_dimensions({ width: 1280.0, height: 820.0, scale: 2.0, })
+  let fresh_sc_host = @UiNativeTesting.MockNativeHost::new(
+    viewport_w=1280.0,
+    viewport_h=820.0,
+    scale=2.0,
+  )
+  let fresh_sc_root = @UiNativeReconciler.mount_root(
+    fresh_sc_host.host_ops(),
+    @StudioApp.studio_app_with(
+      fresh_sc_hub,
+      preset_id="cupertino-glass",
+      tab=Scales,
+    ),
+    (),
+    device=fresh_sc_hub,
+  )
+  fresh_sc_root.send(SetRadiusStyle("sharp"))
+  fresh_sc_root.send(SetSeedHex("accent", "#16a34a"))
+  let copy_fresh = fresh_sc_host
+    .visuals_of(fresh_sc_host.node_by_testid("copy-mbt-btn").unwrap())
+    .unwrap().view
+  fresh_sc_root.dispose()
+
+  assert_true(copy_unparked.background != copy_rose.background)
+  assert_eq(copy_unparked.background, copy_fresh.background)
+  assert_eq(copy_unparked.corner_radii, copy_fresh.corner_radii)
+
+  root.dispose()
+}
