@@ -628,6 +628,65 @@ fn gal_forms_head() -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
 }
 
 ///|
+fn gal_with_aria_label(
+  node : @Ui.ViewNode[StudioMsg, @Ui.NoEnv],
+  label : String,
+) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
+  match node.to_vnode() {
+    @Ui.VNode::Element(
+      tag~,
+      key~,
+      ref_name~,
+      attrs~,
+      dyn_attrs~,
+      props~,
+      events~,
+      children~,
+    ) => {
+      let mut b : @Ui.ViewBuilder[StudioMsg, @Ui.NoEnv] = @Ui.ViewBuilder::make(
+        tag,
+      )
+      match key {
+        Some(k) => b = b.key(k)
+        None => ()
+      }
+      match ref_name {
+        Some(r) => {
+          let er : @Ui.ElemRef[Unit] = @Ui.elem_ref(r)
+          b = b.ref_(er)
+        }
+        None => ()
+      }
+      for pair in attrs {
+        b = b.attr(pair.0, pair.1)
+      }
+      b = b.attr("aria-label", label)
+      for pair in dyn_attrs {
+        b = b.dyn_attr(pair.0, pair.1)
+      }
+      for pair in props {
+        match pair.1 {
+          Str(s) => b = b.prop_str(pair.0, s)
+          Bool(flag) => b = b.prop_bool(pair.0, flag)
+          Num(n) => b = b.prop_num(pair.0, n)
+        }
+      }
+      for ev in events {
+        b = b.on_ex(ev.event, ev.handler, prevent_default=ev.prevent_default)
+      }
+      let wrapped : Array[@Ui.ViewNode[StudioMsg, @Ui.NoEnv]] = Array(
+        capacity=children.length(),
+      )
+      for c in children {
+        wrapped.push(@Ui.ViewNode::from_vnode(c))
+      }
+      b.children(wrapped)
+    }
+    _ => node
+  }
+}
+
+///|
 fn gal_forms_inputs(
   gallery_input : String,
   gallery_email : String,
@@ -666,6 +725,7 @@ fn gal_forms_inputs(
           key="gal-region-\{r.0}",
           class="w-full flex flex-row items-center justify-between gap-6 h-8 px-2.5 rounded-(--radius-control) bg-transparent border-0 hover:bg-hover",
           on_press=GallerySetRegion(r.0),
+          testid="gallery-region-option-\{r.0}",
           [gal_t(r.1, "text-sm text-left text-foreground")],
         ),
       )
@@ -674,6 +734,7 @@ fn gal_forms_inputs(
       @UiNative.box(
         key="gal-region-menu",
         class="absolute z-20 top-full left-0 right-0 mt-2 p-1.5 rounded-(--radius-panel) bg-popover [backdrop-filter:var(--surface-backdrop)] text-popover-foreground border border-border shadow-lg flex flex-col",
+        testid="gal-region-menu",
         opts,
       ),
     )
@@ -681,38 +742,50 @@ fn gal_forms_inputs(
   @UiNative.box(
     key="gal-forms-inputs",
     class="grid grid-cols-1 sm:grid-cols-2 gap-4",
+    testid="gal-forms-inputs",
     [
       @UiNative.box(class="flex flex-col gap-1.5", [
         gal_t("Workspace name", field_label),
-        @UiNative.text_field(
-          value=gallery_input,
-          on_edit=fn(s) { GallerySetInput(s) },
-          class=gal_field_cls,
-          testid="gallery-input",
+        gal_with_aria_label(
+          @UiNative.text_field(
+            value=gallery_input,
+            on_edit=fn(s) { GallerySetInput(s) },
+            class=gal_field_cls,
+            testid="gallery-input",
+          ),
+          "Workspace name",
         ),
       ]),
-      @UiNative.box(class="flex flex-col gap-1.5", [
+      @UiNative.box(class="flex flex-col gap-1.5", testid="gal-region-cell", [
         gal_t("Region", field_label),
         @UiNative.box(class="relative", region_children),
       ]),
       @UiNative.box(class="flex flex-col gap-1.5", [
         gal_t("Email", field_label),
-        @UiNative.text_field(
-          value=gallery_email,
-          on_edit=fn(s) { GallerySetEmail(s) },
-          class=gal_field_cls,
+        gal_with_aria_label(
+          @UiNative.text_field(
+            value=gallery_email,
+            on_edit=fn(s) { GallerySetEmail(s) },
+            class=gal_field_cls,
+            testid="gallery-email-input",
+          ),
+          "Email",
         ),
         gal_p(
           "Enter a complete address, e.g. design@opraying.dev", "text-xs text-destructive font-normal",
         ),
       ]),
-      @UiNative.box(class="flex flex-col gap-1.5", [
+      @UiNative.box(class="flex flex-col gap-1.5", testid="gal-apikey-cell", [
         gal_t("API key", field_label),
-        @UiNative.text_field(
-          value="sk-live-••••••••",
-          on_edit=fn(s) { GallerySetInput(s) },
-          disabled=true,
-          class=gal_field_cls + " opacity-50",
+        gal_with_aria_label(
+          @UiNative.text_field(
+            value="sk-live-••••••••",
+            on_edit=fn(s) { GallerySetInput(s) },
+            disabled=true,
+            class=gal_field_cls + " opacity-50",
+            testid="gallery-apikey-input",
+          ),
+          "API key",
         ),
         gal_p(
           "Managed by your organization.", "text-xs text-muted-foreground font-normal",
