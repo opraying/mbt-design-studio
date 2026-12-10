@@ -327,3 +327,216 @@ test "Ambient canvas, texture overlay and the solver's white-kept tag reach the 
   assert_true(scan.layers.length() >= 1)
   assert_true(texture.view.opacity < 1.0)
 }
+
+///|
+fn count_nonzero_rgba_pixels(bs : Bytes) -> Int32 {
+  let n = bs.length() / 4
+  let mut painted = 0
+  for i in 0..<n {
+    let off = i * 4
+    if bs[off + 3] != b'\x00' {
+      painted += 1
+    }
+  }
+  painted
+}
+
+///|
+fn non_intentional_layout_issues(
+  report : @UiHost.LayoutAuditReport,
+) -> Array[@UiHost.LayoutAuditIssue] {
+  let out : Array[@UiHost.LayoutAuditIssue] = []
+  for issue in report.issues {
+    let tid = issue.testid
+    let is_ambient_bleed = (
+        tid == "gallery-canvas" ||
+        tid == "gallery-texture" ||
+        tid == "showcase-canvas" ||
+        tid == "showcase-texture"
+      ) &&
+      issue.kind == OutOfBoundsChild
+    if !is_ambient_bleed {
+      out.push(issue)
+    }
+  }
+  out
+}
+
+///|
+test "UiCanvas HDB1 vector charts render non-zero RGBA pixels across Scales, Gallery, and Sidebar Motion" {
+  let hub = @UiNative.DeviceHub::new()
+  hub.set_dimensions({ width: 1280.0, height: 820.0, scale: 2.0, })
+  let comp = @StudioApp.studio_app(hub)
+  let host = @UiNativeTesting.MockNativeHost::new(
+    viewport_w=1280.0,
+    viewport_h=820.0,
+    scale=2.0,
+  )
+  let cache = @StudioApp.CanvasSyncCache::new()
+  let root = @UiNativeReconciler.mount_root_host(
+    @UiNativeReconciler.to_host_ops(host.host_ops()),
+    comp,
+    (),
+    device=hub,
+    setup_session=fn(sess) { host.register_canvas_view(sess) },
+  )
+  let sess = root.session()
+  @StudioApp.sync_studio_canvases(sess, root.model(), cache)
+  ignore(
+    sess.add_after_flush_hook(fn() {
+      @StudioApp.sync_studio_canvases(sess, root.model(), cache)
+    }),
+  )
+
+  let check_canvas_paints = fn(testid : String) raise {
+    let nid = host.node_by_testid(testid).unwrap()
+    let rgba = match sess.run_op("readback_rgba", target_id=nid) {
+      Ok(Bytes(bs)) => bs
+      _ => abort("expected readback_rgba Bytes for \{testid}")
+    }
+    let painted = count_nonzero_rgba_pixels(rgba)
+    assert_true(painted > 0)
+    rgba
+  }
+
+  // Scales Section 1: Naive HSL & OKLCH vector ramp charts
+  let hsl_before = check_canvas_paints(@StudioApp.RAMP_CHART_HSL_TESTID)
+  let oklch_before = check_canvas_paints(@StudioApp.RAMP_CHART_OKLCH_TESTID)
+  assert_true(hsl_before != oklch_before)
+
+  // Toggling a chart hue repaints the ramp canvases
+  root.send(ToggleChartHue("Accent"))
+  let oklch_after = check_canvas_paints(@StudioApp.RAMP_CHART_OKLCH_TESTID)
+  assert_true(oklch_after != oklch_before)
+
+  // Sidebar Motion accordion mounts and paints sidebar-spring-canvas
+  root.send(ToggleSection("motion"))
+  let sb_before = check_canvas_paints(@StudioApp.SIDEBAR_SPRING_CANVAS_TESTID)
+  root.send(SetSpringParam(0, 520.0))
+  let sb_after = check_canvas_paints(@StudioApp.SIDEBAR_SPRING_CANVAS_TESTID)
+  assert_true(sb_after != sb_before)
+
+  // Gallery mounts and paints both spring step-response and sparkline canvases
+  root.send(SetTab(Gallery))
+  let _ = check_canvas_paints(@StudioApp.GALLERY_SPRING_CANVAS_TESTID)
+  let _ = check_canvas_paints(@StudioApp.GALLERY_SPARK_CANVAS_TESTID)
+
+  root.dispose()
+}
+
+///|
+test "audit_layout_tree reports zero real overflows across Scales, Gallery, and Showcase" {
+  let hub = @UiNative.DeviceHub::new()
+  hub.set_dimensions({ width: 1280.0, height: 820.0, scale: 2.0, })
+  let comp = @StudioApp.studio_app(hub)
+  let host = @UiNativeTesting.MockNativeHost::new(
+    viewport_w=1280.0,
+    viewport_h=820.0,
+    scale=2.0,
+  )
+  let root = @UiNativeReconciler.mount_root_host(
+    @UiNativeReconciler.to_host_ops(host.host_ops()),
+    comp,
+    (),
+    device=hub,
+    setup_session=fn(sess) { host.register_canvas_view(sess) },
+  )
+  let sess = root.session()
+
+  // Scales default + swatch inspector open
+  assert_eq(non_intentional_layout_issues(sess.audit_layout_tree()).length(), 0)
+  host.click(host.node_by_testid("swatch-Accent-500").unwrap())
+  assert_eq(non_intentional_layout_issues(sess.audit_layout_tree()).length(), 0)
+  root.send(ClearSwatchInspector)
+
+  // Gallery
+  root.send(SetTab(Gallery))
+  let gal_issues = non_intentional_layout_issues(sess.audit_layout_tree())
+  if !gal_issues.is_empty() {
+    fail(
+      "Gallery layout issues at 1280x820: \{gal_issues[0].kind} tid='\{gal_issues[0].testid}' detail='\{gal_issues[0].detail}'",
+    )
+  }
+
+  // Showcase Agent & Dashboard
+  root.send(SetTab(Showcase))
+  let agent_issues = non_intentional_layout_issues(sess.audit_layout_tree())
+  if !agent_issues.is_empty() {
+    let mut msg = "Showcase Agent layout issues at 1280x820:"
+    for iss in agent_issues {
+      msg = msg + " [\{iss.kind} tid='\{iss.testid}' detail='\{iss.detail}']"
+    }
+    fail(msg)
+  }
+  root.send(ShowcaseSetScreen("dashboard"))
+  let dash_issues = non_intentional_layout_issues(sess.audit_layout_tree())
+  if !dash_issues.is_empty() {
+    let mut msg = "Showcase Dashboard layout issues at 1280x820:"
+    for iss in dash_issues {
+      msg = msg + " [\{iss.kind} tid='\{iss.testid}' detail='\{iss.detail}']"
+    }
+    fail(msg)
+  }
+
+  root.dispose()
+}
+
+///|
+test "Keyed swatch click and memoized toggles avoid full subtree rebuilds while staying reactive" {
+  let hub = @UiNative.DeviceHub::new()
+  hub.set_dimensions({ width: 1280.0, height: 820.0, scale: 2.0, })
+  let comp = @StudioApp.studio_app(hub)
+  let host = @UiNativeTesting.MockNativeHost::new(
+    viewport_w=1280.0,
+    viewport_h=820.0,
+    scale=2.0,
+  )
+  let root = @UiNativeReconciler.mount_root(
+    host.host_ops(),
+    comp,
+    (),
+    device=hub,
+  )
+
+  // Swatch click in Scales must mount ONLY the inspector (~25 nodes), destroying 0 palette nodes
+  host.reset_counters()
+  host.click(host.node_by_testid("swatch-Accent-500").unwrap())
+  assert_true(host.node_by_testid("swatch-inspector") is Some(_))
+  assert_eq(host.destroyed_count(), 0)
+  assert_true(host.created_count() < 60)
+
+  // Selecting a different swatch updates inspector in-place without rebuilding palette grid
+  host.reset_counters()
+  host.click(host.node_by_testid("swatch-Neutral-700").unwrap())
+  match root.model().selected_swatch {
+    Some((h, sw)) => assert_eq((h, sw.step), ("Neutral", "700"))
+    None => fail("expected Neutral 700 swatch selected")
+  }
+  assert_true(host.destroyed_count() < 15)
+  assert_true(host.created_count() < 15)
+
+  // Gallery switch toggle must not create or destroy any host nodes
+  root.send(SetTab(Gallery))
+  host.reset_counters()
+  host.click(host.node_by_testid("gallery-switch").unwrap())
+  assert_false(root.model().gallery_switch_autosave)
+  assert_eq(host.created_count(), 0)
+  assert_eq(host.destroyed_count(), 0)
+
+  // Warm tab switch Gallery -> Scales -> Gallery reuses keep_alive subtrees (0 creates/destroys)
+  host.reset_counters()
+  root.send(SetTab(Scales))
+  root.send(SetTab(Gallery))
+  assert_eq(host.created_count(), 0)
+  assert_eq(host.destroyed_count(), 0)
+
+  // Theme & dark-mode changes still propagate through memoized subtrees cleanly
+  let preview_id = host.node_by_testid("preview-workspace").unwrap()
+  let light_bg = host.visuals_of(preview_id).unwrap().view.background
+  root.send(SetPreviewDark(true))
+  assert_true(root.model().config.is_dark)
+  let dark_bg = host.visuals_of(preview_id).unwrap().view.background
+  assert_true(light_bg != dark_bg)
+
+  root.dispose()
+}

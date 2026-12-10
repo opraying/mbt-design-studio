@@ -1,6 +1,8 @@
 import {
   "opraying/ui/Ui",
   "opraying/tailwind/TailwindTokens",
+  "opraying/ui-host/UiCanvas",
+  "opraying/ui-host/UiHost",
   "opraying/ui-kit/UiKit",
   "opraying/ui-native/UiNative",
   "opraying/design-studio/StudioCore",

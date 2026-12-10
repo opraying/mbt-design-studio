@@ -56,31 +56,6 @@ fn sc_fmt_bytes(text : String) -> String {
 }
 
 ///|
-/// arctan in degrees (polynomial approximation, |err| < 0.001°).
-fn sc_atan_deg(z : Double) -> Double {
-  let a = z.abs()
-  let t = if a > 1.0 { 1.0 / a } else { a }
-  let t2 = t * t
-  let r = t *
-    (
-      0.99997726 +
-      t2 *
-      (
-        -0.33262347 +
-        t2 *
-        (0.19354346 + t2 * (-0.11643287 + t2 * (0.05265332 + t2 * -0.0117212)))
-      )
-    )
-  let rad = if a > 1.0 { 1.5707963267948966 - r } else { r }
-  let deg = rad * 57.29577951308232
-  if z < 0.0 {
-    -deg
-  } else {
-    deg
-  }
-}
-
-///|
 /// `x ^ y` for `x >= 0` (`exp(y * ln x)` with range-reduced series; `@math` is not
 /// imported by this package).
 fn sc_pow(x : Double, y : Double) -> Double {
@@ -268,10 +243,12 @@ fn sc_button(
   cls : String,
   msg : StudioMsg,
   testid? : String,
+  key? : String,
 ) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
   @UiNative.row_button(
     on_press=msg,
     testid?,
+    key?,
     class=cls + " flex flex-row items-center justify-center",
     [@UiNative.label(text, class="text-current")],
   )
@@ -339,9 +316,9 @@ fn render_step500_row(
 /// `#svg-hsl` / `#svg-oklch` + `#legend-*` (JS `drawChart`).
 ///
 /// The Web chart is an SVG with `viewBox="0 0 460 220"` scaled into a 433.5×220 box
-/// (xMidYMid meet). There is no native SVG node, so the same geometry is drawn with
-/// absolutely positioned boxes at that fixed scale: 1px grid lines, rotated bars for
-/// the polylines and bordered round boxes for the points.
+/// (xMidYMid meet). The grid lines, dashed 50% rule, polylines and step markers are
+/// rendered via a single `UiCanvas` (`HDB1`) view (`ramp-chart-hsl` / `ramp-chart-oklch`)
+/// while axis labels stay crisp native labels.
 fn render_ramp_chart(
   title : String,
   hues : Array[@StudioCore.HueRamp],
@@ -352,6 +329,7 @@ fn render_ramp_chart(
   // SVG `viewBox="0 0 460 220"` in a `w-full h-[220px]` box (xMidYMid meet):
   // uniform scale, never above 1.
   let s = (chart_w / 460.0).min(1.0).max(0.25)
+  let total_w = 460.0 * s
   let oy = (220.0 - 220.0 * s) / 2.0
   let pad_l = 34.0
   let pad_t = 14.0
@@ -360,93 +338,40 @@ fn render_ramp_chart(
   let step_labels = [
     "50", "100", "200", "300", "400", "500", "600", "700", "800", "900",
   ]
-  let items : Array[@Ui.ViewNode[StudioMsg, @Ui.NoEnv]] = []
-  // Horizontal grid lines + y-axis labels
+  let canvas_id = if use_oklch {
+    RAMP_CHART_OKLCH_TESTID
+  } else {
+    RAMP_CHART_HSL_TESTID
+  }
+  let items : Array[@Ui.ViewNode[StudioMsg, @Ui.NoEnv]] = [
+    @UiNative.with_class(
+      @UiNative.custom_view("canvas", key=canvas_id, testid=canvas_id),
+      "absolute inset-0 w-full h-full",
+    ),
+  ]
+  // y-axis labels
   for yv in [0.0, 25.0, 50.0, 75.0, 100.0] {
     let y = oy + (pad_t + plot_h * (1.0 - yv / 100.0)) * s
-    if yv == 50.0 {
-      let dashes : Array[@Ui.ViewNode[StudioMsg, @Ui.NoEnv]] = []
-      let mut x = 0.0
-      while x < plot_w {
-        dashes.push(
-          @UiNative.box(
-            class="w-[\{sc_px(4.0 * s)}] h-full shrink-0 bg-foreground",
-            [],
-          ),
-        )
-        x = x + 7.0
-      }
-      items.push(
-        @UiNative.box(
-          class="absolute left-[\{sc_px(pad_l * s)}] top-[\{sc_px(y - s / 2.0)}] w-[\{sc_px(plot_w * s)}] h-[\{sc_px(s)}] flex flex-row gap-[\{sc_px(3.0 * s)}] overflow-hidden opacity-30",
-          dashes,
-        ),
-      )
-    } else {
-      items.push(
-        @UiNative.box(
-          class="absolute left-[\{sc_px(pad_l * s)}] top-[\{sc_px(y - s / 2.0)}] w-[\{sc_px(plot_w * s)}] h-[\{sc_px(s)}] bg-foreground opacity-[0.12]",
-          [],
-        ),
-      )
-    }
     items.push(
       @UiNative.label(
         sc_num(yv),
+        key="y-\{sc_num(yv)}",
         class="absolute left-0 top-[\{sc_px(y - 5.7)}] w-[\{sc_px((pad_l - 6.0) * s)}] text-right text-[\{sc_px(9.5 * s)}] leading-[10.5px] text-foreground opacity-60",
       ),
     )
   }
-  // x-axis labels
+  // x-axis labels (clamped within [0, total_w] and anchored inside 220px height)
+  let x_lbl_w = (28.0 * s).max(20.0)
   for i in 0..<10 {
     let x = (pad_l + plot_w * i.to_double() / 9.0) * s
+    let lx = (x - x_lbl_w / 2.0).max(0.0).min((total_w - x_lbl_w).max(0.0))
     items.push(
       @UiNative.label(
         step_labels[i],
-        class="absolute left-[\{sc_px(x - 20.0)}] top-[\{sc_px(oy + (220.0 - 9.0) * s - 8.53)}] w-[40px] text-center text-[\{sc_px(9.5 * s)}] leading-[10.5px] text-foreground opacity-60",
+        key="x-\{step_labels[i]}",
+        class="absolute left-[\{sc_px(lx)}] bottom-[2px] w-[\{sc_px(x_lbl_w)}] text-center text-[\{sc_px(9.5 * s)}] leading-[10.5px] text-foreground opacity-60",
       ),
     )
-  }
-  // Polylines + points per visible hue
-  for h in hues {
-    if hidden.get(h.name).unwrap_or(false) {
-      continue
-    }
-    let list = if use_oklch { h.accessible } else { h.naive_hsl }
-    let n = list.length()
-    if n < 2 {
-      continue
-    }
-    let xs : Array[Double] = []
-    let ys : Array[Double] = []
-    for i in 0..<n {
-      xs.push((pad_l + plot_w * i.to_double() / (n - 1).to_double()) * s)
-      ys.push(oy + (pad_t + plot_h * (1.0 - list[i].lab_l / 100.0)) * s)
-    }
-    let stroke = 2.2 * s
-    for i in 0..<(n - 1) {
-      let dx = xs[i + 1] - xs[i]
-      let dy = ys[i + 1] - ys[i]
-      let len = (dx * dx + dy * dy).sqrt()
-      let ang = sc_atan_deg(dy / dx)
-      let mx = (xs[i] + xs[i + 1]) / 2.0
-      let my = (ys[i] + ys[i + 1]) / 2.0
-      items.push(
-        @UiNative.box(
-          class="absolute left-[\{sc_px(mx - len / 2.0)}] top-[\{sc_px(my - stroke / 2.0)}] w-[\{sc_px(len)}] h-[\{sc_px(stroke)}] rotate-[\{sc_fixed(ang, 2)}deg] bg-[\{h.seed_hex}]",
-          [],
-        ),
-      )
-    }
-    let d = 7.2 * s
-    for i in 0..<n {
-      items.push(
-        @UiNative.box(
-          class="absolute left-[\{sc_px(xs[i] - d / 2.0)}] top-[\{sc_px(ys[i] - d / 2.0)}] w-[\{sc_px(d)}] h-[\{sc_px(d)}] rounded-full bg-[\{list[i].hex}] border-[\{sc_px(1.2 * s)}] border-[\{h.seed_hex}]",
-          [],
-        ),
-      )
-    }
   }
 
   let legend_chips : Array[@Ui.ViewNode[StudioMsg, @Ui.NoEnv]] = []
@@ -461,6 +386,7 @@ fn render_ramp_chart(
       @UiNative.row_button(
         on_press=ToggleChartHue(h.name),
         testid="chart-legend-\{h.name}",
+        key="chart-legend-\{h.name}",
         class=cls,
         [
           @UiNative.box(
@@ -475,13 +401,14 @@ fn render_ramp_chart(
 
   @UiNative.box(
     class="p-4 rounded-lg bg-surface-under border border-border-soft flex flex-col gap-2 min-w-0",
+    key=if use_oklch { "ramp-card-oklch" } else { "ramp-card-hsl" },
     [
       @UiNative.label(title, class="text-xs font-bold"),
       @UiNative.box(
         class="w-full h-[220px] block text-foreground flex flex-row justify-center",
         [
           @UiNative.box(
-            class="relative w-[\{sc_px(460.0 * s)}] h-[220px] shrink-0",
+            class="relative w-[\{sc_px(total_w)}] h-[220px] shrink-0",
             items,
           ),
         ],
@@ -522,6 +449,7 @@ fn render_swatch_inspector(
 
   @UiNative.box(
     class="w-full p-3.5 rounded-(--radius-panel) bg-panel border border-border flex flex-col gap-3",
+    key="scales-swatch-inspector",
     testid="swatch-inspector",
     [
       @UiNative.box(
@@ -583,16 +511,9 @@ fn render_matrix_section(m : StudioModel) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] 
   let steps = snap.hues[0].accessible
   let apca_mode = m.matrix_mode == "apca"
   let (sel_r, sel_c) = m.selected_matrix_cell
-  let col_w = fn(c : Int32) -> String {
-    if c == 0 {
-      "w-[33.3px]"
-    } else {
-      "w-[39px]"
-    }
-  }
   let dot = fn(hex : String) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
     @UiNative.box(
-      class="inline-block w-2 h-2 rounded-full mr-1 align-middle shrink-0 bg-[\{hex}]",
+      class="inline-block w-1.5 h-1.5 rounded-full mr-0.5 align-middle shrink-0 bg-[\{hex}]",
       [],
     )
   }
@@ -601,37 +522,47 @@ fn render_matrix_section(m : StudioModel) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] 
   // <thead>
   let hdr_cells : Array[@Ui.ViewNode[StudioMsg, @Ui.NoEnv]] = [
     @UiNative.box(
-      class="p-1 text-center font-mono text-muted-foreground font-normal whitespace-nowrap w-[39px] shrink-0",
+      class="p-0.5 text-center font-mono text-muted-foreground font-normal whitespace-nowrap min-w-0",
       [],
     ),
   ]
   for c in 0..<steps.length() {
     let cls = if c == sel_c {
-      "p-1 text-center font-mono text-foreground font-bold bg-hover rounded whitespace-nowrap"
+      "p-0.5 text-center font-mono text-foreground font-bold bg-hover rounded whitespace-nowrap"
     } else {
-      "p-1 text-center font-mono text-muted-foreground font-normal whitespace-nowrap"
+      "p-0.5 text-center font-mono text-muted-foreground font-normal whitespace-nowrap"
     }
     hdr_cells.push(
       @UiNative.box(
-        class="\{cls} \{col_w(c)} shrink-0 flex flex-row items-center justify-center",
-        [dot(steps[c].hex), @UiNative.label(steps[c].step)],
+        key="matrix-h-\{c}",
+        class="\{cls} min-w-0 flex flex-row items-center justify-center",
+        [
+          dot(steps[c].hex),
+          @UiNative.label(steps[c].step, class="text-[9.5px]"),
+        ],
       ),
     )
   }
-  rows.push(@UiNative.box(class="flex flex-row", hdr_cells))
+  rows.push(
+    @UiNative.box(key="matrix-hdr", class="grid grid-cols-11 w-full", hdr_cells),
+  )
 
   // <tbody>
   for r in 0..<snap.accent_matrix.length() {
     let row_vals = snap.accent_matrix[r]
     let th_cls = if r == sel_r {
-      "p-1 text-right font-mono text-foreground whitespace-nowrap font-bold bg-hover rounded"
+      "p-0.5 text-right font-mono text-foreground whitespace-nowrap font-bold bg-hover rounded"
     } else {
-      "p-1 text-right font-mono text-muted-foreground whitespace-nowrap font-normal"
+      "p-0.5 text-right font-mono text-muted-foreground whitespace-nowrap font-normal"
     }
     let cells : Array[@Ui.ViewNode[StudioMsg, @Ui.NoEnv]] = [
       @UiNative.box(
-        class="\{th_cls} w-[39px] shrink-0 flex flex-row items-center justify-end",
-        [dot(steps[r].hex), @UiNative.label(steps[r].step)],
+        key="matrix-rh-\{r}",
+        class="\{th_cls} min-w-0 flex flex-row items-center justify-end",
+        [
+          dot(steps[r].hex),
+          @UiNative.label(steps[r].step, class="text-[9.5px]"),
+        ],
       ),
     ]
     for c in 0..<row_vals.length() {
@@ -664,17 +595,24 @@ fn render_matrix_section(m : StudioModel) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] 
         @UiNative.row_button(
           on_press=SelectMatrixCell(r, c),
           selected~,
+          key="matrix-\{r}-\{c}",
           testid="matrix-\{r}-\{c}",
-          class="\{td_cls} \{col_w(c)} shrink-0 flex flex-col",
+          class="\{td_cls} min-w-0 flex flex-col",
           [
             @UiNative.box(class=cell_cls, [
-              @UiNative.label(val_text, class="text-center"),
+              @UiNative.label(val_text, class="text-center text-[10px]"),
             ]),
           ],
         ),
       )
     }
-    rows.push(@UiNative.box(class="flex flex-row", cells))
+    rows.push(
+      @UiNative.box(
+        key="matrix-row-\{r}",
+        class="grid grid-cols-11 w-full",
+        cells,
+      ),
+    )
   }
 
   // #matrix-detail
@@ -939,6 +877,7 @@ fn render_tokens_section(
     let lc = sc_apca(hex, surface_hex).abs().round().to_int()
     chips.push(
       @UiNative.box(
+        key="token-\{name}",
         tooltip="--color-\{name}",
         class="flex flex-row items-center gap-2 p-1.5 rounded-lg border border-border-soft bg-card hover:bg-hover text-left min-w-0 w-full",
         [
@@ -964,6 +903,7 @@ fn render_tokens_section(
     chips.push(
       @UiNative.paragraph(
         "No token matches “\{q}”.",
+        key="token-empty",
         class="text-[11px] text-muted-foreground px-1 m-0 leading-snug",
       ),
     )
@@ -1021,53 +961,58 @@ fn render_audit_section(m : StudioModel) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
   }
   let rows : Array[@Ui.ViewNode[StudioMsg, @Ui.NoEnv]] = [
     @UiNative.box(
+      key="audit-hdr",
       class="text-muted-foreground text-left flex flex-row items-stretch",
       head_cells,
     ),
   ]
   for a in m.snapshot.audits {
     rows.push(
-      @UiNative.box(class="hover:bg-hover flex flex-row items-stretch", [
-        @UiNative.box(
-          class="py-2 px-2 border-b border-border-soft font-mono text-[11px] \{col[0]} flex flex-col justify-center",
-          [@UiNative.paragraph(a.pair)],
-        ),
-        @UiNative.box(
-          class="py-2 px-2 border-b border-border-soft \{col[1]} flex flex-col justify-center items-start",
-          [
-            @UiNative.box(
-              class="inline-flex flex-row items-center justify-center px-2 py-0.5 rounded font-bold text-[11px] border border-border-soft bg-[\{a.bg_hex}] text-[\{a.fg_hex}]",
-              [@UiNative.label("Aa", class="text-current")],
-            ),
-          ],
-        ),
-        @UiNative.box(
-          class="py-2 px-2 border-b border-border-soft font-mono text-[11px] \{col[2]} flex flex-col justify-center",
-          [
-            @UiNative.box(class="flex flex-row flex-wrap gap-x-[6.6px]", [
-              @UiNative.label(
-                "\{sc_fixed(a.wcag, 2)}:1",
-                class="text-foreground font-semibold",
+      @UiNative.box(
+        key="audit-\{a.pair}",
+        class="hover:bg-hover flex flex-row items-stretch",
+        [
+          @UiNative.box(
+            class="py-2 px-2 border-b border-border-soft font-mono text-[11px] \{col[0]} flex flex-col justify-center",
+            [@UiNative.paragraph(a.pair)],
+          ),
+          @UiNative.box(
+            class="py-2 px-2 border-b border-border-soft \{col[1]} flex flex-col justify-center items-start",
+            [
+              @UiNative.box(
+                class="inline-flex flex-row items-center justify-center px-2 py-0.5 rounded font-bold text-[11px] border border-border-soft bg-[\{a.bg_hex}] text-[\{a.fg_hex}]",
+                [@UiNative.label("Aa", class="text-current")],
               ),
-              @UiNative.label(
-                "≥ \{sc_num(a.required)}",
-                class="text-muted-foreground",
-              ),
-            ]),
-          ],
-        ),
-        @UiNative.box(
-          class="py-2 px-2 border-b border-border-soft font-mono text-[11px] \{col[3]} flex flex-col justify-center",
-          [@UiNative.label(sc_fixed(a.apca, 1), class="text-current")],
-        ),
-        @UiNative.box(
-          class="py-2 px-2 border-b border-border-soft whitespace-nowrap \{col[4]} flex flex-row items-center gap-x-[3px]",
-          [
-            sc_level_badge(a.level),
-            @UiNative.label(if a.passed { "✓" } else { "✗ below target" }),
-          ],
-        ),
-      ]),
+            ],
+          ),
+          @UiNative.box(
+            class="py-2 px-2 border-b border-border-soft font-mono text-[11px] \{col[2]} flex flex-col justify-center",
+            [
+              @UiNative.box(class="flex flex-row flex-wrap gap-x-[6.6px]", [
+                @UiNative.label(
+                  "\{sc_fixed(a.wcag, 2)}:1",
+                  class="text-foreground font-semibold",
+                ),
+                @UiNative.label(
+                  "≥ \{sc_num(a.required)}",
+                  class="text-muted-foreground",
+                ),
+              ]),
+            ],
+          ),
+          @UiNative.box(
+            class="py-2 px-2 border-b border-border-soft font-mono text-[11px] \{col[3]} flex flex-col justify-center",
+            [@UiNative.label(sc_fixed(a.apca, 1), class="text-current")],
+          ),
+          @UiNative.box(
+            class="py-2 px-2 border-b border-border-soft whitespace-nowrap \{col[4]} flex flex-row items-center gap-x-[3px]",
+            [
+              sc_level_badge(a.level),
+              @UiNative.label(if a.passed { "✓" } else { "✗ below target" }),
+            ],
+          ),
+        ],
+      ),
     )
   }
   @UiNative.box(
@@ -1129,6 +1074,7 @@ fn render_export_section(
         cls,
         SetExportFormat(format),
         testid="export-tab-\{format}",
+        key="export-tab-\{format}",
       ),
     )
   }
@@ -1264,7 +1210,7 @@ fn render_export_section(
       ),
       // #css-out
       @UiNative.scroll(
-        class="m-0 p-3.5 rounded-lg bg-code text-code-foreground border border-border text-[11px] font-mono max-h-[340px] overflow-auto whitespace-pre",
+        class="m-0 p-3.5 rounded-lg bg-code text-code-foreground border border-border text-[11px] font-mono h-[340px] overflow-auto whitespace-pre",
         [@UiNative.paragraph(active_code, selectable=true)],
       ),
       @UiNative.box(
@@ -1329,22 +1275,125 @@ fn render_export_section(
 /// Content width of one Section 1 chart card for the current window: workspace
 /// (`max-w-[1440px] p-8`) → section (`p-5` + border) → `grid-cols-1
 /// xl:grid-cols-2 gap-4` → card (`p-4` + border).
-fn scales_chart_width(m : StudioModel) -> Double {
-  let ws = (m.viewport_w - 348.0).min(1440.0)
+fn scales_chart_width_for(viewport_w : Double) -> Double {
+  let ws = (viewport_w - 348.0).min(1440.0)
   let inner = ws - 64.0 - 42.0
-  let col = if m.viewport_w >= 1280.0 { (inner - 16.0) / 2.0 } else { inner }
+  let col = if viewport_w >= 1280.0 { (inner - 16.0) / 2.0 } else { inner }
   (col - 34.0).max(120.0)
 }
 
 ///|
-fn render_scales_tab(
-  m : StudioModel,
-  ds : @TailwindTokens.DesignSystemSpec,
-) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
-  let snap = m.snapshot
+fn scales_chart_width(m : StudioModel) -> Double {
+  scales_chart_width_for(m.viewport_w)
+}
 
-  // #hue-grid (JS renderHueGrid). Per-step solver targets are not part of
-  // SwatchInfo; the Web's AA-target values are rendered statically.
+///|
+fn render_scales_sec1(
+  snap : @StudioCore.StudioSnapshot,
+  chart_hidden_hues : Map[String, Bool],
+  viewport_w : Double,
+) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
+  let cw = scales_chart_width_for(viewport_w)
+  @UiNative.box(
+    key="scales-sec1",
+    class="p-5 rounded-xl bg-card border border-border flex flex-col gap-4",
+    [
+      @UiNative.box(
+        class="flex flex-row flex-wrap items-baseline justify-between gap-2",
+        [
+          sc_heading(
+            "1. Perceptual Lightness: Naive HSL vs. OKLCH Contrast Solver", "Same HSL lightness makes amber glare and blue sink. Solving each step in OKLCH against a WCAG target puts every hue on one perceptual curve. Hover the charts for values; click a legend chip to toggle a hue.",
+          ),
+          sc_chip(
+            "CIELAB L* (0–100)", "px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-accent text-accent-foreground border border-border",
+          ),
+        ],
+      ),
+      @UiNative.box(class="grid grid-cols-1 md:grid-cols-2 gap-3", [
+        @UiNative.box(
+          class="p-3.5 rounded-lg bg-surface-under border border-border-soft flex flex-col gap-2 min-w-0",
+          [
+            @UiNative.box(
+              class="flex flex-row items-center justify-between gap-2 text-xs font-semibold",
+              [
+                @UiNative.label("Naive HSL — step 500", class="text-current"),
+                @UiNative.label(
+                  "inconsistent contrast",
+                  class="text-[11px] text-muted-foreground",
+                ),
+              ],
+            ),
+            render_step500_row(snap.step500_pairs, false),
+          ],
+        ),
+        @UiNative.box(
+          class="p-3.5 rounded-lg bg-surface-under border border-border-soft flex flex-col gap-2 min-w-0",
+          [
+            @UiNative.box(
+              class="flex flex-row items-center justify-between gap-2 text-xs font-semibold",
+              [
+                @UiNative.label(
+                  "OKLCH solver — step 500 (target 4.55:1)",
+                  class="text-current",
+                ),
+                @UiNative.label(
+                  "uniform L* & AA",
+                  class="text-[11px] text-text-accent font-semibold",
+                ),
+              ],
+            ),
+            render_step500_row(snap.step500_pairs, true),
+          ],
+        ),
+      ]),
+      @UiNative.box(class="grid grid-cols-1 xl:grid-cols-2 gap-4", [
+        render_ramp_chart(
+          "Naive HSL ramp (jagged L* across hues)",
+          snap.hues,
+          chart_hidden_hues,
+          false,
+          cw,
+        ),
+        render_ramp_chart(
+          "OKLCH contrast-solved (aligned L* across hues)",
+          snap.hues,
+          chart_hidden_hues,
+          true,
+          cw,
+        ),
+      ]),
+    ],
+  )
+}
+
+///|
+fn render_scales_sec2_head() -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
+  @UiNative.box(
+    key="scales-sec2-head",
+    class="flex flex-row flex-wrap items-baseline justify-between gap-2",
+    [
+      sc_heading(
+        "2. Multi-Hue Accessible Palette (50–900)", "Click any swatch for HEX / OKLCH / Lab / WCAG / APCA and CVD previews. Step 400 ≥ 3:1 UI, 500 ≥ 4.5:1 AA, 700 ≥ 7:1 AAA against the active surface.",
+      ),
+      @UiNative.box(class="flex flex-row flex-wrap gap-1.5 text-[11px]", [
+        sc_chip(
+          "400 ≥ 3:1", "px-2 py-0.5 rounded-full bg-warning-soft text-foreground border border-warning font-semibold",
+        ),
+        sc_chip(
+          "500 ≥ 4.5:1", "px-2 py-0.5 rounded-full bg-accent text-accent-foreground border border-primary font-semibold",
+        ),
+        sc_chip(
+          "700 ≥ 7:1", "px-2 py-0.5 rounded-full bg-success-soft text-foreground border border-success font-semibold",
+        ),
+      ]),
+    ],
+  )
+}
+
+///|
+fn render_scales_hue_header(
+  snap : @StudioCore.StudioSnapshot,
+) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
   let step_targets = [
     "1.06", "1.18", "1.48", "2.1", "3.05", "4.55", "6", "7.1", "9.6", "13",
   ]
@@ -1364,90 +1413,112 @@ fn render_scales_tab(
       )
     }
   }
+  @UiNative.box(
+    key="hue-row-header",
+    class="flex flex-row items-center gap-1.5 text-[10px] text-muted-foreground font-mono",
+    [
+      @UiNative.box(class="w-[84px] shrink-0", []),
+      @UiNative.box(class="flex-1 grid grid-cols-10 gap-1.5", head_cells),
+    ],
+  )
+}
+
+///|
+fn render_scales_hue_row(
+  h : @StudioCore.HueRamp,
+  selected_step : String?,
+) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
+  let chips : Array[@Ui.ViewNode[StudioMsg, @Ui.NoEnv]] = []
+  for sw in h.accessible {
+    let is_selected = selected_step == Some(sw.step)
+    let ring_cls = if is_selected { " ring-2 ring-ring" } else { "" }
+    chips.push(
+      @UiNative.row_button(
+        on_press=InspectSwatch(h.name, sw),
+        selected=is_selected,
+        key="swatch-\{h.name}-\{sw.step}",
+        testid="swatch-\{h.name}-\{sw.step}",
+        tooltip="\{h.name} \{sw.step} · \{sw.hex.to_upper()} — click for details",
+        class="rounded-lg p-2 min-h-[72px] flex flex-col items-stretch justify-between border border-border-soft text-left hover:opacity-90 min-w-0 bg-[\{sw.hex}] text-[\{sw.on_hex}]\{ring_cls}",
+        [
+          @UiNative.box(
+            class="flex flex-row justify-between items-center gap-1 text-[11px] font-bold",
+            [
+              @UiNative.label(sw.step, class="text-current"),
+              @UiNative.label(sc_fixed(sw.wcag, 1), class="text-current"),
+            ],
+          ),
+          @UiNative.box(
+            class="text-[9.5px] font-mono leading-tight opacity-90",
+            [
+              @UiNative.label(sw.hex.to_upper(), class="text-current"),
+              @UiNative.paragraph(
+                "L* \{sw.lab_l.round().to_int()} · Lc \{sw.apca.abs().round().to_int()}",
+              ),
+            ],
+          ),
+        ],
+      ),
+    )
+  }
+  @UiNative.box(
+    key="hue-row-\{h.name}",
+    class="flex flex-row items-stretch gap-1.5",
+    [
+      @UiNative.box(
+        class="w-[84px] shrink-0 flex flex-col justify-center text-xs font-bold min-w-0",
+        [
+          @UiNative.label(h.name, class="truncate"),
+          @UiNative.label(
+            h.seed_hex.to_upper(),
+            class="text-[10px] font-mono font-normal text-muted-foreground truncate",
+          ),
+        ],
+      ),
+      @UiNative.box(class="flex-1 grid grid-cols-10 gap-1.5", chips),
+    ],
+  )
+}
+
+///|
+fn render_scales_tab(
+  ctx : @Ui.ViewCtx[ScalesTabProps],
+  m : StudioModel,
+) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
+  let snap = m.snapshot
+  let ds = snap.design
   let grid_rows : Array[@Ui.ViewNode[StudioMsg, @Ui.NoEnv]] = [
-    @UiNative.box(
-      class="flex flex-row items-center gap-1.5 text-[10px] text-muted-foreground font-mono",
-      [
-        @UiNative.box(class="w-[84px] shrink-0", []),
-        @UiNative.box(class="flex-1 grid grid-cols-10 gap-1.5", head_cells),
-      ],
+    ctx.child_on(
+      scales_hue_header_comp,
+      { snapshot: snap, },
+      on_emit=forward_msg,
+      key="hue-row-header",
     ),
   ]
   for h in snap.hues {
-    let chips : Array[@Ui.ViewNode[StudioMsg, @Ui.NoEnv]] = []
-    for sw in h.accessible {
-      let is_selected = match m.selected_swatch {
-        Some((sh, ssw)) => sh == h.name && ssw.step == sw.step
-        None => false
-      }
-      let ring_cls = if is_selected { " ring-2 ring-ring" } else { "" }
-      chips.push(
-        @UiNative.row_button(
-          on_press=InspectSwatch(h.name, sw),
-          selected=is_selected,
-          testid="swatch-\{h.name}-\{sw.step}",
-          tooltip="\{h.name} \{sw.step} · \{sw.hex.to_upper()} — click for details",
-          class="rounded-lg p-2 min-h-[72px] flex flex-col items-stretch justify-between border border-border-soft text-left hover:opacity-90 min-w-0 bg-[\{sw.hex}] text-[\{sw.on_hex}]\{ring_cls}",
-          [
-            @UiNative.box(
-              class="flex flex-row justify-between items-center gap-1 text-[11px] font-bold",
-              [
-                @UiNative.label(sw.step, class="text-current"),
-                @UiNative.label(sc_fixed(sw.wcag, 1), class="text-current"),
-              ],
-            ),
-            @UiNative.box(
-              class="text-[9.5px] font-mono leading-tight opacity-90",
-              [
-                @UiNative.label(sw.hex.to_upper(), class="text-current"),
-                @UiNative.paragraph(
-                  "L* \{sw.lab_l.round().to_int()} · Lc \{sw.apca.abs().round().to_int()}",
-                ),
-              ],
-            ),
-          ],
-        ),
-      )
+    let selected_step : String? = match m.selected_swatch {
+      Some((sh, ssw)) if sh == h.name => Some(ssw.step)
+      _ => None
     }
     grid_rows.push(
-      @UiNative.box(class="flex flex-row items-stretch gap-1.5", [
-        @UiNative.box(
-          class="w-[84px] shrink-0 flex flex-col justify-center text-xs font-bold min-w-0",
-          [
-            @UiNative.label(h.name, class="truncate"),
-            @UiNative.label(
-              h.seed_hex.to_upper(),
-              class="text-[10px] font-mono font-normal text-muted-foreground truncate",
-            ),
-          ],
-        ),
-        @UiNative.box(class="flex-1 grid grid-cols-10 gap-1.5", chips),
-      ]),
+      ctx.child_on(
+        scales_hue_row_comp,
+        { hue: h, selected_step, },
+        on_emit=forward_msg,
+        key="hue-row-\{h.name}",
+      ),
     )
   }
 
   let section2_children : Array[@Ui.ViewNode[StudioMsg, @Ui.NoEnv]] = [
-    @UiNative.box(
-      class="flex flex-row flex-wrap items-baseline justify-between gap-2",
-      [
-        sc_heading(
-          "2. Multi-Hue Accessible Palette (50–900)", "Click any swatch for HEX / OKLCH / Lab / WCAG / APCA and CVD previews. Step 400 ≥ 3:1 UI, 500 ≥ 4.5:1 AA, 700 ≥ 7:1 AAA against the active surface.",
-        ),
-        @UiNative.box(class="flex flex-row flex-wrap gap-1.5 text-[11px]", [
-          sc_chip(
-            "400 ≥ 3:1", "px-2 py-0.5 rounded-full bg-warning-soft text-foreground border border-warning font-semibold",
-          ),
-          sc_chip(
-            "500 ≥ 4.5:1", "px-2 py-0.5 rounded-full bg-accent text-accent-foreground border border-primary font-semibold",
-          ),
-          sc_chip(
-            "700 ≥ 7:1", "px-2 py-0.5 rounded-full bg-success-soft text-foreground border border-success font-semibold",
-          ),
-        ]),
-      ],
+    ctx.child_on(
+      scales_sec2_head_comp,
+      (),
+      on_emit=forward_msg,
+      key="scales-sec2-head",
     ),
-    @UiNative.box(class="overflow-x-auto", [
-      @UiNative.box(class="flex flex-col gap-2 min-w-[1040px]", grid_rows),
+    @UiNative.box(key="scales-sec2-grid", class="w-full min-w-0", [
+      @UiNative.box(class="flex flex-col gap-2 w-full min-w-0", grid_rows),
     ]),
   ]
   // The Web opens its inspector drawer on click; natively the inspector is inline.
@@ -1464,95 +1535,67 @@ fn render_scales_tab(
     testid="tab-content-scales",
     [
       // Section 1
-      @UiNative.box(
-        class="p-5 rounded-xl bg-card border border-border flex flex-col gap-4",
-        [
-          @UiNative.box(
-            class="flex flex-row flex-wrap items-baseline justify-between gap-2",
-            [
-              sc_heading(
-                "1. Perceptual Lightness: Naive HSL vs. OKLCH Contrast Solver", "Same HSL lightness makes amber glare and blue sink. Solving each step in OKLCH against a WCAG target puts every hue on one perceptual curve. Hover the charts for values; click a legend chip to toggle a hue.",
-              ),
-              sc_chip(
-                "CIELAB L* (0–100)", "px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-accent text-accent-foreground border border-border",
-              ),
-            ],
-          ),
-          @UiNative.box(class="grid grid-cols-1 md:grid-cols-2 gap-3", [
-            @UiNative.box(
-              class="p-3.5 rounded-lg bg-surface-under border border-border-soft flex flex-col gap-2 min-w-0",
-              [
-                @UiNative.box(
-                  class="flex flex-row items-center justify-between gap-2 text-xs font-semibold",
-                  [
-                    @UiNative.label(
-                      "Naive HSL — step 500",
-                      class="text-current",
-                    ),
-                    @UiNative.label(
-                      "inconsistent contrast",
-                      class="text-[11px] text-muted-foreground",
-                    ),
-                  ],
-                ),
-                render_step500_row(snap.step500_pairs, false),
-              ],
-            ),
-            @UiNative.box(
-              class="p-3.5 rounded-lg bg-surface-under border border-border-soft flex flex-col gap-2 min-w-0",
-              [
-                @UiNative.box(
-                  class="flex flex-row items-center justify-between gap-2 text-xs font-semibold",
-                  [
-                    @UiNative.label(
-                      "OKLCH solver — step 500 (target 4.55:1)",
-                      class="text-current",
-                    ),
-                    @UiNative.label(
-                      "uniform L* & AA",
-                      class="text-[11px] text-text-accent font-semibold",
-                    ),
-                  ],
-                ),
-                render_step500_row(snap.step500_pairs, true),
-              ],
-            ),
-          ]),
-          @UiNative.box(class="grid grid-cols-1 xl:grid-cols-2 gap-4", [
-            render_ramp_chart(
-              "Naive HSL ramp (jagged L* across hues)",
-              snap.hues,
-              m.chart_hidden_hues,
-              false,
-              scales_chart_width(m),
-            ),
-            render_ramp_chart(
-              "OKLCH contrast-solved (aligned L* across hues)",
-              snap.hues,
-              m.chart_hidden_hues,
-              true,
-              scales_chart_width(m),
-            ),
-          ]),
-        ],
+      ctx.child_on(
+        scales_sec1_comp,
+        {
+          snapshot: snap,
+          chart_hidden_hues: m.chart_hidden_hues,
+          viewport_w: m.viewport_w,
+        },
+        on_emit=forward_msg,
+        key="scales-sec1",
       ),
       // Section 2
       @UiNative.box(
+        key="scales-sec2",
         class="p-5 rounded-xl bg-card border border-border flex flex-col gap-4",
         section2_children,
       ),
       // Sections 3 & 4
-      @UiNative.box(class="grid grid-cols-1 xl:grid-cols-12 gap-6", [
-        render_matrix_section(m),
-        render_live_component_preview(m),
-      ]),
+      @UiNative.box(
+        key="scales-sec34",
+        class="grid grid-cols-1 xl:grid-cols-12 gap-6",
+        [
+          ctx.child_on(
+            scales_matrix_comp,
+            { model: m, },
+            on_emit=forward_msg,
+            key="scales-sec3",
+          ),
+          ctx.child_on(
+            scales_preview_comp,
+            { model: m, },
+            on_emit=forward_msg,
+            key="scales-sec4",
+          ),
+        ],
+      ),
       // Section 5
-      render_tokens_section(m, ds),
+      ctx.child_on(
+        scales_tokens_comp,
+        { model: m, },
+        on_emit=forward_msg,
+        key="scales-sec5",
+      ),
       // Sections 6 & 7
-      @UiNative.box(class="grid grid-cols-1 xl:grid-cols-2 gap-6", [
-        render_audit_section(m),
-        render_export_section(m, ds),
-      ]),
+      @UiNative.box(
+        key="scales-sec67",
+        class="grid grid-cols-1 xl:grid-cols-2 gap-6",
+        [
+          ctx.child_on(
+            scales_audit_comp,
+            { model: m, },
+            on_emit=forward_msg,
+            key="scales-sec6",
+          ),
+          ctx.child_on(
+            scales_export_comp,
+            { model: m, },
+            on_emit=forward_msg,
+            key="scales-sec7",
+          ),
+        ],
+      ),
     ],
   )
 }

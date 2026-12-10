@@ -288,39 +288,6 @@ fn gal_switch_row(
 }
 
 ///|
-/// SVG `<polyline>` stand-in: round dots laid along every segment, positioned in
-/// percent of the `vw × vh` viewBox inside a `relative` box.
-fn gal_polyline(
-  pts : Array[(Double, Double)],
-  vw : Double,
-  vh : Double,
-  step : Double,
-  dot_cls : String,
-) -> Array[@Ui.ViewNode[StudioMsg, @Ui.NoEnv]] {
-  let out : Array[@Ui.ViewNode[StudioMsg, @Ui.NoEnv]] = []
-  for i = 0; i + 1 < pts.length(); i = i + 1 {
-    let (x0, y0) = pts[i]
-    let (x1, y1) = pts[i + 1]
-    let dx = x1 - x0
-    let dy = y1 - y0
-    let len = (dx * dx + dy * dy).sqrt()
-    let n = (len / step).ceil().to_int().max(1)
-    for j = 0; j < n; j = j + 1 {
-      let t = j.to_double() / n.to_double()
-      let x = (x0 + dx * t) * 100.0 / vw
-      let y = (y0 + dy * t) * 100.0 / vh
-      out.push(
-        @UiNative.box(
-          class="absolute left-[\{gal_fixed(x, 2)}%] top-[\{gal_fixed(y, 2)}%] \{dot_cls}",
-          [],
-        ),
-      )
-    }
-  }
-  out
-}
-
-///|
 /// Web lines 651-678: overview / hero card.
 fn gal_hero(
   m : StudioModel,
@@ -644,26 +611,44 @@ fn gal_buttons(
 }
 
 ///|
-/// Web lines 737-805: Form Controls.
-fn gal_forms(
-  m : StudioModel,
-  ds : @TailwindTokens.DesignSystemSpec,
-) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
+/// Web lines 737-805: Form Controls (decomposed into memoized sub-blocks so toggling
+/// a switch or checkbox only rebuilds its ~12-node slice).
+fn gal_forms_head() -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
   let d = "text-sm text-muted-foreground"
+  gal_head(
+    "Inputs",
+    "Form Controls",
+    [
+      ("Fields, selection controls, and a switch whose thumb rides the ", d),
+      ("bouncy ", "font-mono text-xs leading-5 text-muted-foreground"),
+      ("spring. Everything here is live.", d),
+    ],
+    [],
+  )
+}
+
+///|
+fn gal_forms_inputs(
+  gallery_input : String,
+  gallery_email : String,
+  gallery_region : String,
+  gallery_region_open : Bool,
+) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
   let field_label = "text-sm font-medium text-foreground"
   let regions = [
     ("us-east", "us-east · Virginia"),
     ("eu-west", "eu-west · Dublin"),
     ("ap-northeast", "ap-northeast · Tokyo"),
   ]
-  let mut region_label = m.gallery_region
+  let mut region_label = gallery_region
   for r in regions {
-    if r.0 == m.gallery_region {
+    if r.0 == gallery_region {
       region_label = r.1
     }
   }
   let region_children : Array[@Ui.ViewNode[StudioMsg, @Ui.NoEnv]] = [
     @UiNative.box(
+      key="gal-region-btn",
       class=gal_field_cls + " flex flex-row items-center justify-between gap-2",
       on_press=GalleryToggleRegion,
       testid="gallery-region-select",
@@ -673,11 +658,12 @@ fn gal_forms(
       ],
     ),
   ]
-  if m.gallery_region_open {
+  if gallery_region_open {
     let opts : Array[@Ui.ViewNode[StudioMsg, @Ui.NoEnv]] = []
     for r in regions {
       opts.push(
         @UiNative.box(
+          key="gal-region-\{r.0}",
           class="w-full flex flex-row items-center justify-between gap-6 h-8 px-2.5 rounded-(--radius-control) bg-transparent border-0 hover:bg-hover",
           on_press=GallerySetRegion(r.0),
           [gal_t(r.1, "text-sm text-left text-foreground")],
@@ -686,28 +672,20 @@ fn gal_forms(
     }
     region_children.push(
       @UiNative.box(
+        key="gal-region-menu",
         class="absolute z-20 top-full left-0 right-0 mt-2 p-1.5 rounded-(--radius-panel) bg-popover [backdrop-filter:var(--surface-backdrop)] text-popover-foreground border border-border shadow-lg flex flex-col",
         opts,
       ),
     )
   }
-  let step_btn = "w-9 h-9 bg-transparent border-0 hover:bg-hover flex flex-row items-center justify-center"
-  @UiNative.box(class=gal_section_cls, [
-    gal_head(
-      "Inputs",
-      "Form Controls",
-      [
-        ("Fields, selection controls, and a switch whose thumb rides the ", d),
-        ("bouncy ", "font-mono text-xs leading-5 text-muted-foreground"),
-        ("spring. Everything here is live.", d),
-      ],
-      [],
-    ),
-    @UiNative.box(class="grid grid-cols-1 sm:grid-cols-2 gap-4", [
+  @UiNative.box(
+    key="gal-forms-inputs",
+    class="grid grid-cols-1 sm:grid-cols-2 gap-4",
+    [
       @UiNative.box(class="flex flex-col gap-1.5", [
         gal_t("Workspace name", field_label),
         @UiNative.text_field(
-          value=m.gallery_input,
+          value=gallery_input,
           on_edit=fn(s) { GallerySetInput(s) },
           class=gal_field_cls,
           testid="gallery-input",
@@ -720,7 +698,7 @@ fn gal_forms(
       @UiNative.box(class="flex flex-col gap-1.5", [
         gal_t("Email", field_label),
         @UiNative.text_field(
-          value=m.gallery_email,
+          value=gallery_email,
           on_edit=fn(s) { GallerySetEmail(s) },
           class=gal_field_cls,
         ),
@@ -740,74 +718,87 @@ fn gal_forms(
           "Managed by your organization.", "text-xs text-muted-foreground font-normal",
         ),
       ]),
-    ]),
-    @UiNative.box(class="grid grid-cols-1 sm:grid-cols-2 gap-5", [
+    ],
+  )
+}
+
+///|
+fn gal_forms_checks(
+  wcag : Bool,
+  dark : Bool,
+  corners : Bool,
+  radio : String,
+) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
+  @UiNative.box(
+    key="gal-forms-checks",
+    class="grid grid-cols-1 sm:grid-cols-2 gap-5",
+    [
       @UiNative.box(class="flex flex-col gap-3", [
         gal_t("Checkboxes", gal_caption_cls),
         gal_checkbox(
           "Enforce WCAG contrast",
-          m.gallery_checked_wcag,
+          wcag,
           GalleryToggleWcag,
           testid="gallery-checkbox",
         ),
-        gal_checkbox(
-          "Ship dark appearance",
-          m.gallery_checked_dark,
-          GalleryToggleDark,
-        ),
-        gal_checkbox(
-          "Use continuous corners",
-          m.gallery_checked_corners,
-          GalleryToggleCorners,
-        ),
+        gal_checkbox("Ship dark appearance", dark, GalleryToggleDark),
+        gal_checkbox("Use continuous corners", corners, GalleryToggleCorners),
       ]),
       @UiNative.box(class="flex flex-col gap-3", [
         gal_t("Radio group", gal_caption_cls),
-        gal_radio(
-          "Compact",
-          m.gallery_radio == "compact",
-          GallerySetRadio("compact"),
-        ),
+        gal_radio("Compact", radio == "compact", GallerySetRadio("compact")),
         gal_radio(
           "Comfortable",
-          m.gallery_radio == "comfortable",
+          radio == "comfortable",
           GallerySetRadio("comfortable"),
         ),
-        gal_radio(
-          "Spacious",
-          m.gallery_radio == "spacious",
-          GallerySetRadio("spacious"),
-        ),
+        gal_radio("Spacious", radio == "spacious", GallerySetRadio("spacious")),
       ]),
-    ]),
-    @UiNative.box(class="flex flex-col gap-3", [
-      gal_switch_row(
-        "Reduce motion",
-        "Swap springs for short fades.",
-        gal_switch(m.gallery_switch_motion, GalleryToggleMotion),
-      ),
-      gal_switch_row(
-        "Autosave drafts",
-        "Keeps your work in this browser.",
-        gal_switch(
-          m.gallery_switch_autosave,
-          GalleryToggleAutosave,
-          testid="gallery-switch",
-        ),
-      ),
-    ]),
-    @UiNative.box(class="grid grid-cols-1 sm:grid-cols-2 gap-5 items-end", [
+    ],
+  )
+}
+
+///|
+fn gal_forms_switches(
+  motion : Bool,
+  autosave : Bool,
+) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
+  @UiNative.box(key="gal-forms-switches", class="flex flex-col gap-3", [
+    gal_switch_row(
+      "Reduce motion",
+      "Swap springs for short fades.",
+      gal_switch(motion, GalleryToggleMotion),
+    ),
+    gal_switch_row(
+      "Autosave drafts",
+      "Keeps your work in this browser.",
+      gal_switch(autosave, GalleryToggleAutosave, testid="gallery-switch"),
+    ),
+  ])
+}
+
+///|
+fn gal_forms_slider(
+  slider : Double,
+  ds : @TailwindTokens.DesignSystemSpec,
+) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
+  let field_label = "text-sm font-medium text-foreground"
+  let step_btn = "w-9 h-9 bg-transparent border-0 hover:bg-hover flex flex-row items-center justify-center"
+  @UiNative.box(
+    key="gal-forms-slider",
+    class="grid grid-cols-1 sm:grid-cols-2 gap-5 items-end",
+    [
       @UiNative.box(class="flex flex-col gap-2", [
         @UiNative.box(class="flex flex-row items-center justify-between", [
           gal_t("Sampling temperature", field_label),
           gal_t(
-            gal_fixed(m.gallery_slider / 100.0, 2),
+            gal_fixed(slider / 100.0, 2),
             "font-mono text-xs text-muted-foreground",
           ),
         ]),
         @UiNative.with_testid(
           @UiNative.kit_slider(
-            value=m.gallery_slider,
+            value=slider,
             min=0.0,
             max=100.0,
             step=1.0,
@@ -835,7 +826,56 @@ fn gal_forms(
           ],
         ),
       ]),
-    ]),
+    ],
+  )
+}
+
+///|
+fn gal_forms(
+  ctx : @Ui.ViewCtx[GalFormsProps],
+  m : StudioModel,
+) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
+  @UiNative.box(key="gal-forms", class=gal_section_cls, [
+    ctx.child_on(
+      gal_forms_head_comp,
+      (),
+      on_emit=forward_msg,
+      key="gal-forms-head",
+    ),
+    ctx.child_on(
+      gal_forms_inputs_comp,
+      {
+        gallery_input: m.gallery_input,
+        gallery_email: m.gallery_email,
+        gallery_region: m.gallery_region,
+        gallery_region_open: m.gallery_region_open,
+      },
+      on_emit=forward_msg,
+      key="gal-forms-inputs",
+    ),
+    ctx.child_on(
+      gal_forms_checks_comp,
+      {
+        wcag: m.gallery_checked_wcag,
+        dark: m.gallery_checked_dark,
+        corners: m.gallery_checked_corners,
+        radio: m.gallery_radio,
+      },
+      on_emit=forward_msg,
+      key="gal-forms-checks",
+    ),
+    ctx.child_on(
+      gal_forms_switches_comp,
+      { motion: m.gallery_switch_motion, autosave: m.gallery_switch_autosave, },
+      on_emit=forward_msg,
+      key="gal-forms-switches",
+    ),
+    ctx.child_on(
+      gal_forms_slider_comp,
+      { snapshot: m.snapshot, slider: m.gallery_slider, },
+      on_emit=forward_msg,
+      key="gal-forms-slider",
+    ),
   ])
 }
 
@@ -1258,12 +1298,12 @@ fn gal_motion(
     )
   }
 
-  // Step response curve (Web: springSvg(sp, 480, 220, 18)).
+  // Step response curve rendered on a single `UiCanvas` (`HDB1`) view (`gallery-spring-canvas`)
+  // plus the 3 crisp captions.
   let vw = 480.0
   let vh = 220.0
   let pad = 18.0
   let easing = @UiNative.Easing::Spring(stiffness~, damping~, mass~)
-  let samples : Array[Double] = []
   let mut hi = 1.2
   let mut lo = 0.0
   for i = 0; i <= 60; i = i + 1 {
@@ -1274,53 +1314,46 @@ fn gal_motion(
     if v < lo {
       lo = v
     }
-    samples.push(v)
   }
   hi = hi + 0.05
   lo = lo - 0.03
-  let sx = fn(i : Int32) -> Double {
-    pad + (vw - 2.0 * pad) * i.to_double() / 60.0
-  }
   let sy = fn(v : Double) -> Double {
     vh - pad - (vh - 2.0 * pad) * (v - lo) / (hi - lo)
-  }
-  let pts : Array[(Double, Double)] = []
-  for i = 0; i < samples.length(); i = i + 1 {
-    pts.push((sx(i), sy(samples[i])))
   }
   let pct = fn(v : Double, of : Double) -> String {
     gal_fixed(v * 100.0 / of, 2)
   }
   let side = pct(pad, vw)
   let curve : Array[@Ui.ViewNode[StudioMsg, @Ui.NoEnv]] = [
-    @UiNative.box(
-      class="absolute left-[\{side}%] right-[\{side}%] top-[\{pct(sy(0.0), vh)}%] h-px bg-foreground opacity-15",
-      [],
+    @UiNative.with_class(
+      @UiNative.custom_view(
+        "canvas",
+        key=GALLERY_SPRING_CANVAS_TESTID,
+        testid=GALLERY_SPRING_CANVAS_TESTID,
+      ),
+      "absolute inset-0 w-full h-full",
     ),
     @UiNative.box(
-      class="absolute left-[\{side}%] right-[\{side}%] top-[\{pct(sy(1.0), vh)}%] border-t border-dashed border-foreground opacity-40",
-      [],
-    ),
-    @UiNative.box(
+      key="spring-lbl-target",
       class="absolute right-[\{side}%] top-[\{pct(sy(1.0) - 14.0, vh)}%]",
       [gal_t("target", "text-[6px] leading-none text-foreground opacity-60")],
     ),
-    @UiNative.box(class="absolute left-[\{side}%] bottom-[1%]", [
-      gal_t("0ms", "text-[6px] leading-none text-foreground opacity-60"),
-    ]),
-    @UiNative.box(class="absolute right-[\{side}%] bottom-[1%]", [
-      gal_t(
-        "\{settle_ms}ms",
-        "text-[6px] leading-none text-foreground opacity-60",
-      ),
-    ]),
+    @UiNative.box(
+      key="spring-lbl-0ms",
+      class="absolute left-[\{side}%] bottom-[1%]",
+      [gal_t("0ms", "text-[6px] leading-none text-foreground opacity-60")],
+    ),
+    @UiNative.box(
+      key="spring-lbl-settle",
+      class="absolute right-[\{side}%] bottom-[1%]",
+      [
+        gal_t(
+          "\{settle_ms}ms",
+          "text-[6px] leading-none text-foreground opacity-60",
+        ),
+      ],
+    ),
   ]
-  for
-    dot in gal_polyline(
-      pts, vw, vh, 2.5, "w-[2px] h-[2px] -ml-px -mt-px rounded-full bg-primary",
-    ) {
-    curve.push(dot)
-  }
 
   let panel = "p-4 rounded-(--radius-panel) bg-panel border border-border-soft flex flex-col"
   @UiNative.box(
@@ -1578,6 +1611,7 @@ fn gal_navigation(m : StudioModel) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
     let open = m.gallery_accordion_open == id
     let item : Array[@Ui.ViewNode[StudioMsg, @Ui.NoEnv]] = [
       @UiNative.box(
+        key="gal-faq-hdr-\{id}",
         class="w-full flex flex-row items-center justify-between gap-3 py-3.5 px-[6px] bg-transparent border-0 rounded-sm",
         on_press=GalleryToggleAccordion(id),
         [
@@ -1596,10 +1630,17 @@ fn gal_navigation(m : StudioModel) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
       ),
     ]
     if open {
-      item.push(gal_p(answer, "text-sm text-muted-foreground pb-4 max-w-prose"))
+      item.push(
+        @UiNative.paragraph(
+          answer,
+          key="gal-faq-body-\{id}",
+          class="text-sm text-muted-foreground pb-4 max-w-prose",
+        ),
+      )
     }
     acc.push(
       @UiNative.box(
+        key="gal-faq-\{id}",
         class=if i == faqs.length() - 1 {
           "border-b-0"
         } else {
@@ -1739,6 +1780,7 @@ fn gal_overlays(
     }
     alert_nodes.push(
       @UiNative.box(
+        key="gal-alert-\{id}",
         class="flex flex-row items-start gap-3 p-3.5 rounded-(--radius-panel) bg-\{tone}-soft border border-\{tone}",
         [
           @UiNative.box(
@@ -1908,43 +1950,7 @@ fn gal_cards(
       [gal_t(text, "text-[10px] font-bold \{fg}")],
     )
   }
-  // Web: <svg viewBox="0 0 240 64"> trend polyline + 12% area fill.
-  let trend = [
-    (2.0, 50.0),
-    (26.0, 44.0),
-    (50.0, 47.0),
-    (74.0, 34.0),
-    (98.0, 38.0),
-    (122.0, 26.0),
-    (146.0, 30.0),
-    (170.0, 18.0),
-    (194.0, 22.0),
-    (218.0, 10.0),
-    (238.0, 12.0),
-  ]
-  let spark : Array[@Ui.ViewNode[StudioMsg, @Ui.NoEnv]] = []
-  for i = 0; i + 1 < trend.length(); i = i + 1 {
-    let (x0, y0) = trend[i]
-    let (x1, y1) = trend[i + 1]
-    let cols = ((x1 - x0) / 4.0).ceil().to_int().max(1)
-    for j = 0; j < cols; j = j + 1 {
-      let t = (j.to_double() + 0.5) / cols.to_double()
-      let x = x0 + (x1 - x0) * j.to_double() / cols.to_double()
-      let y = y0 + (y1 - y0) * t
-      spark.push(
-        @UiNative.box(
-          class="absolute left-[\{gal_fixed(x * 100.0 / 240.0, 2)}%] top-[\{gal_fixed(y * 100.0 / 64.0, 2)}%] bottom-0 w-[\{gal_fixed((x1 - x0) / cols.to_double() * 100.0 / 240.0, 2)}%] bg-primary opacity-[0.12]",
-          [],
-        ),
-      )
-    }
-  }
-  for
-    dot in gal_polyline(
-      trend, 240.0, 64.0, 1.5, "w-[2.5px] h-[2.5px] -ml-[1.25px] -mt-[1.25px] rounded-full bg-primary",
-    ) {
-    spark.push(dot)
-  }
+  // Web: <svg viewBox="0 0 240 64"> trend polyline + 12% area fill, rendered on `UiCanvas` (`HDB1`).
   @UiNative.box(class="grid grid-cols-1 md:grid-cols-3 gap-6", [
     @UiNative.box(class=card + " gap-4", [
       @UiNative.box(class="flex flex-row items-center justify-between gap-2", [
@@ -2032,7 +2038,16 @@ fn gal_cards(
         "98.6%", "text-4xl font-semibold tracking-tight font-display tabular-nums",
       ),
       @UiNative.box(class="w-full h-16 flex flex-row justify-center", [
-        @UiNative.box(class="relative w-[240px] h-16 shrink-0", spark),
+        @UiNative.box(class="relative w-full max-w-[240px] h-16", [
+          @UiNative.with_class(
+            @UiNative.custom_view(
+              "canvas",
+              key=GALLERY_SPARK_CANVAS_TESTID,
+              testid=GALLERY_SPARK_CANVAS_TESTID,
+            ),
+            "absolute inset-0 w-full h-full",
+          ),
+        ]),
       ]),
       @UiNative.box(class="flex flex-row items-center justify-between", [
         gal_t("12 pairs · AA", "text-xs text-muted-foreground font-mono"),
@@ -2102,7 +2117,7 @@ fn gal_table(
     ])
   }
   let rows : Array[@Ui.ViewNode[StudioMsg, @Ui.NoEnv]] = [
-    @UiNative.box(class=cols + " bg-panel", [
+    @UiNative.box(key="gal-inv-hdr", class=cols + " bg-panel", [
       @UiNative.box(
         class="py-2.5 pl-3 pr-0 border-b border-border w-8 flex flex-row items-center",
         [gal_check_mark(all)],
@@ -2132,6 +2147,7 @@ fn gal_table(
     let td = "py-3 px-3 flex flex-row items-center"
     rows.push(
       @UiNative.box(
+        key="gal-inv-\{key}",
         class="\{cols} \{border} \{bg}",
         on_press=GalleryToggleInvoice(key),
         testid="invoice-row-\{key}",
@@ -2157,12 +2173,16 @@ fn gal_table(
   }
   if visible.length() == 0 {
     rows.push(
-      @UiNative.box(class="py-8 px-3 flex flex-row justify-center", [
-        gal_t(
-          "No invoice matches “\{m.gallery_table_filter}”.",
-          "text-center text-sm text-muted-foreground",
-        ),
-      ]),
+      @UiNative.box(
+        key="gal-inv-empty",
+        class="py-8 px-3 flex flex-row justify-center",
+        [
+          gal_t(
+            "No invoice matches “\{m.gallery_table_filter}”.",
+            "text-center text-sm text-muted-foreground",
+          ),
+        ],
+      ),
     )
   }
   @UiNative.box(class=gal_section_cls, [
@@ -2214,31 +2234,99 @@ fn gal_table(
 
 ///|
 fn render_gallery_tab(
+  ctx : @Ui.ViewCtx[GalleryTabProps],
   m : StudioModel,
-  ds : @TailwindTokens.DesignSystemSpec,
 ) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
+  let snap = m.snapshot
   @UiNative.box(
     class="relative flex flex-col gap-6 font-sans",
     testid="tab-content-gallery",
     [
       preview_canvas("gallery"),
-      gal_hero(m, ds),
-      @UiNative.box(class="grid grid-cols-1 xl:grid-cols-2 gap-6", [
-        gal_buttons(ds),
-        gal_forms(m, ds),
-      ]),
-      gal_typography(m, ds),
-      @UiNative.box(class="grid grid-cols-1 xl:grid-cols-2 gap-6", [
-        gal_elevation(m, ds),
-        gal_shape(m, ds),
-      ]),
-      gal_motion(ds),
-      @UiNative.box(class="grid grid-cols-1 xl:grid-cols-2 gap-6", [
-        gal_navigation(m),
-        gal_overlays(m, ds),
-      ]),
-      gal_cards(ds),
-      gal_table(m, ds),
+      ctx.child_on(
+        gal_hero_comp,
+        { model: m, },
+        on_emit=forward_msg,
+        key="gal-hero",
+      ),
+      @UiNative.box(
+        key="gal-row-1",
+        class="grid grid-cols-1 xl:grid-cols-2 gap-6",
+        [
+          ctx.child_on(
+            gal_buttons_comp,
+            { snapshot: snap, },
+            on_emit=forward_msg,
+            key="gal-buttons",
+          ),
+          ctx.child_on(
+            gal_forms_comp,
+            { model: m, },
+            on_emit=forward_msg,
+            key="gal-forms",
+          ),
+        ],
+      ),
+      ctx.child_on(
+        gal_typography_comp,
+        { model: m, },
+        on_emit=forward_msg,
+        key="gal-typography",
+      ),
+      @UiNative.box(
+        key="gal-row-2",
+        class="grid grid-cols-1 xl:grid-cols-2 gap-6",
+        [
+          ctx.child_on(
+            gal_elevation_comp,
+            { model: m, },
+            on_emit=forward_msg,
+            key="gal-elevation",
+          ),
+          ctx.child_on(
+            gal_shape_comp,
+            { model: m, },
+            on_emit=forward_msg,
+            key="gal-shape",
+          ),
+        ],
+      ),
+      ctx.child_on(
+        gal_motion_comp,
+        { snapshot: snap, },
+        on_emit=forward_msg,
+        key="gal-motion",
+      ),
+      @UiNative.box(
+        key="gal-row-3",
+        class="grid grid-cols-1 xl:grid-cols-2 gap-6",
+        [
+          ctx.child_on(
+            gal_navigation_comp,
+            { model: m, },
+            on_emit=forward_msg,
+            key="gal-navigation",
+          ),
+          ctx.child_on(
+            gal_overlays_comp,
+            { model: m, },
+            on_emit=forward_msg,
+            key="gal-overlays",
+          ),
+        ],
+      ),
+      ctx.child_on(
+        gal_cards_comp,
+        { snapshot: snap, },
+        on_emit=forward_msg,
+        key="gal-cards",
+      ),
+      ctx.child_on(
+        gal_table_comp,
+        { model: m, },
+        on_emit=forward_msg,
+        key="gal-table",
+      ),
       preview_texture("gallery"),
     ],
   )

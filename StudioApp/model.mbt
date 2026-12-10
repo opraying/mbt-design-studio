@@ -300,8 +300,53 @@ pub fn studio_app_with(
   tab~ : StudioTab = Scales,
   showcase_screen~ : String = "agent",
 ) -> @Ui.UiComp[Unit, StudioModel, StudioMsg, @Ui.NoEnv] {
+  let visited_scales = Ref(tab == Scales)
+  let visited_gallery = Ref(tab == Gallery)
+  let visited_showcase = Ref(tab == Showcase)
+  let scales_slot : @Ui.BoundChildSlot[Unit, StudioModel, StudioMsg, @Ui.NoEnv] = scales_tab_comp.bind_child_opt(
+    "tab-scales",
+    props=fn(m, _p) {
+      if visited_scales.val || m.active_tab == Scales {
+        visited_scales.val = true
+        Some({ model: m, })
+      } else {
+        None
+      }
+    },
+    on_emit=forward_msg,
+  )
+  let gallery_slot : @Ui.BoundChildSlot[Unit, StudioModel, StudioMsg, @Ui.NoEnv] = gallery_tab_comp.bind_child_opt(
+    "tab-gallery",
+    props=fn(m, _p) {
+      if visited_gallery.val || m.active_tab == Gallery {
+        visited_gallery.val = true
+        Some({ model: m, })
+      } else {
+        None
+      }
+    },
+    on_emit=forward_msg,
+  )
+  let showcase_slot : @Ui.BoundChildSlot[
+    Unit,
+    StudioModel,
+    StudioMsg,
+    @Ui.NoEnv,
+  ] = showcase_tab_comp.bind_child_opt(
+    "tab-showcase",
+    props=fn(m, _p) {
+      if visited_showcase.val || m.active_tab == Showcase {
+        visited_showcase.val = true
+        Some({ model: m, })
+      } else {
+        None
+      }
+    },
+    on_emit=forward_msg,
+  )
   @Ui.UiComp::make(
     "DesignSystemStudio",
+    children=[scales_slot.decl(), gallery_slot.decl(), showcase_slot.decl()],
     init=fn(ctx) {
       let cfg = @StudioCore.find_preset_config(preset_id).unwrap_or_else(fn() {
         @StudioCore.default_config()
@@ -725,8 +770,16 @@ pub fn studio_app_with(
               hub,
             ),
           )
-        SetTab(next_tab) => ctx.set({ ..m, active_tab: next_tab, })
-        JumpToExport =>
+        SetTab(next_tab) => {
+          match next_tab {
+            Scales => visited_scales.val = true
+            Gallery => visited_gallery.val = true
+            Showcase => visited_showcase.val = true
+          }
+          ctx.set({ ..m, active_tab: next_tab, })
+        }
+        JumpToExport => {
+          visited_scales.val = true
           ctx.set({
             ..m,
             active_tab: Scales,
@@ -734,6 +787,7 @@ pub fn studio_app_with(
             toast_title: "Export & Share",
             toast_text: "Section 7 ready below — Copy MoonBit Spec or DesignSystemSpec JSON",
           })
+        }
         ToggleSection(sec) => {
           let next = m.open_sections.copy()
           let cur = next.get(sec).unwrap_or(false)
@@ -916,14 +970,22 @@ pub fn studio_app_with(
     subscriptions=fn(_m, _props) {
       [hub.dimensions_sub(fn(d) { ViewportResized(d.width) }, key="viewport")]
     },
-    view=fn(_ctx, m) {
+    view=fn(ctx, m) {
       // Rail and shell share the "chrome" scope (theme colours, stock shape);
       // the Gallery / Showcase bodies re-scope to "preview" below.
       @UiNative.theme_scope(
         "chrome",
         class="flex flex-row w-full h-full bg-background text-foreground",
         testid="studio-shell",
-        [render_sidebar(m), render_workspace(m)],
+        [
+          ctx.child_on(
+            sidebar_comp,
+            { model: m, },
+            on_emit=forward_msg,
+            key="sidebar",
+          ),
+          render_workspace(ctx, m, scales_slot, gallery_slot, showcase_slot),
+        ],
       )
     },
   )

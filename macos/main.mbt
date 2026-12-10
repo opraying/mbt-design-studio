@@ -364,7 +364,19 @@ fn main {
     @StudioApp.studio_app_with(hub, preset_id~, tab~, showcase_screen~),
     (),
     device_hub=hub,
+    setup_session=fn(surf, sess) { surf.register_canvas_view(sess) },
   )
+  let canvas_cache = @StudioApp.CanvasSyncCache::new()
+  @StudioApp.sync_studio_canvases(root.session(), root.model(), canvas_cache)
+  let canvas_unsub = root
+    .session()
+    .add_after_flush_hook(fn() {
+      @StudioApp.sync_studio_canvases(
+        root.session(),
+        root.model(),
+        canvas_cache,
+      )
+    })
   let menu_subs = @UiAppKit.setup_standard_menus(
     app,
     app_name="Color System Studio",
@@ -412,6 +424,7 @@ fn main {
   ignore(app_del)
   ignore(menu_subs)
   ignore(timers)
+  ignore(canvas_unsub)
 }
 
 ///|

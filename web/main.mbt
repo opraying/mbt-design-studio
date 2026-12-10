@@ -29,6 +29,20 @@ fn main {
     @StudioApp.studio_app(hub),
     (),
     device_hub=hub,
+    setup_session=fn(surf, sess) { surf.register_canvas_view(sess) },
+  )
+  let canvas_cache = @StudioApp.CanvasSyncCache::new()
+  @StudioApp.sync_studio_canvases(root.session(), root.model(), canvas_cache)
+  ignore(
+    root
+    .session()
+    .add_after_flush_hook(fn() {
+      @StudioApp.sync_studio_canvases(
+        root.session(),
+        root.model(),
+        canvas_cache,
+      )
+    }),
   )
   // Live "TailwindSheet: N rules · X KB": compile the mounted class lists, now
   // and whenever they (or the theme) change.

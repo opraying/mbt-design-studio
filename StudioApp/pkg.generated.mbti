@@ -4,20 +4,46 @@ package "opraying/design-studio/StudioApp"
 import {
   "moonbitlang/core/debug",
   "opraying/design-studio/StudioCore",
+  "opraying/ui-host/UiHost",
   "opraying/ui-native/UiNative",
   "opraying/ui/Ui",
 }
 
 // Values
+pub const GALLERY_SPARK_CANVAS_TESTID : String = "gallery-spark-canvas"
+
+pub const GALLERY_SPRING_CANVAS_TESTID : String = "gallery-spring-canvas"
+
+pub const RAMP_CHART_HSL_TESTID : String = "ramp-chart-hsl"
+
+pub const RAMP_CHART_OKLCH_TESTID : String = "ramp-chart-oklch"
+
+pub const SIDEBAR_SPRING_CANVAS_TESTID : String = "sidebar-spring-canvas"
+
+pub fn build_gallery_spark_batch(Double, Double, (Double, Double, Double, Double)) -> Bytes
+
+pub fn build_gallery_spring_batch(Double, Double, Double, Double, Double, (Double, Double, Double, Double), (Double, Double, Double, Double)) -> Bytes
+
+pub fn build_ramp_chart_batch(Array[@StudioCore.HueRamp], Map[String, Bool], Bool, Double, (Double, Double, Double, Double)) -> Bytes
+
+pub fn build_sidebar_spring_batch(Double, Double, Double, Double, Double, (Double, Double, Double, Double), (Double, Double, Double, Double)) -> Bytes
+
 pub fn set_studio_clock(() -> Double) -> Unit
 
 pub fn studio_app(@UiNative.DeviceHub) -> @Ui.UiComp[Unit, StudioModel, StudioMsg, @Ui.NoEnv]
 
 pub fn studio_app_with(@UiNative.DeviceHub, preset_id? : String, tab? : StudioTab, showcase_screen? : String) -> @Ui.UiComp[Unit, StudioModel, StudioMsg, @Ui.NoEnv]
 
+pub fn[Node] sync_studio_canvases(@UiHost.UiHostSession[Node], StudioModel, CanvasSyncCache) -> Unit
+
 // Errors
 
 // Types and methods
+pub struct CanvasSyncCache {
+  // private fields
+}
+pub fn CanvasSyncCache::new() -> Self
+
 pub(all) struct SavedThemeEntry {
   id : String
   name : String

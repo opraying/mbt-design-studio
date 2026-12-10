@@ -46,24 +46,27 @@ fn kpi_card(
 
 ///|
 /// Web KPI strip (index.html lines 400-429): `grid grid-cols-2 md:grid-cols-4 gap-3`.
-fn render_kpi_strip(
-  m : StudioModel,
-  _ds : @TailwindTokens.DesignSystemSpec,
+fn render_kpi_strip_from(
+  snap : @StudioCore.StudioSnapshot,
+  target : @TailwindTokens.ContrastTarget,
+  enforce_wcag : Bool,
+  sheet_rules : Int32,
+  sheet_bytes : Int32,
+  sheet_ms : Double,
 ) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
-  let snap = m.snapshot
   let pass = snap.audit_passed == snap.audit_total
   let caption_class = "text-[11px] text-muted-foreground font-medium"
-  let target_name = match m.config.target {
+  let target_name = match target {
     @TailwindTokens.ContrastTarget::Soft => "Soft"
     @TailwindTokens.ContrastTarget::Standard => "AA"
     @TailwindTokens.ContrastTarget::High => "AAA"
   }
-  @UiNative.box(class="grid grid-cols-4 gap-3", [
+  @UiNative.box(key="ws-kpi", class="grid grid-cols-4 gap-3", [
     kpi_card(
       [
         @UiNative.label("WCAG Audit · ", class=caption_class),
         @UiNative.label(
-          if m.config.enforce_wcag {
+          if enforce_wcag {
             target_name
           } else {
             target_name + " · raw"
@@ -113,14 +116,14 @@ fn render_kpi_strip(
     ),
     kpi_card(
       [@UiNative.label("Live dogfood CSS rules", class=caption_class)],
-      if m.sheet_rules > 0 {
-        m.sheet_rules.to_string()
+      if sheet_rules > 0 {
+        sheet_rules.to_string()
       } else {
         "—"
       },
       @UiNative.label(
-        if m.sheet_rules > 0 {
-          "\{sb_fixed(m.sheet_bytes.to_double() / 1024.0, 1)} KB · \{sb_fixed(m.sheet_ms, 0)} ms"
+        if sheet_rules > 0 {
+          "\{sb_fixed(sheet_bytes.to_double() / 1024.0, 1)} KB · \{sb_fixed(sheet_ms, 0)} ms"
         } else {
           "compiling…"
         },
@@ -150,35 +153,12 @@ fn shell_button(
 }
 
 ///|
-fn render_workspace(m : StudioModel) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
-  let preview_ds = m.snapshot.design
-  // Web keeps all three `#view-*` regions in the DOM and toggles `hidden`.
-  // Native: the inactive tab bodies are parked (`keep_alive`), so switching
-  // back revives the existing widgets instead of rebuilding ~1k views.
-  let body = @UiNative.with_keep_alive(
-    match m.active_tab {
-      Scales =>
-        @UiNative.box(class="flex flex-col", key="tab-body-scales", [
-          render_scales_tab(m, preview_ds),
-        ])
-      // Web: `#view-components` / `#view-app` are `[data-ds-preview]` regions.
-      Gallery =>
-        @UiNative.theme_scope(
-          "preview",
-          class="flex flex-col text-label",
-          key="tab-body-gallery",
-          [render_gallery_tab(m, preview_ds)],
-        )
-      Showcase =>
-        @UiNative.theme_scope(
-          "preview",
-          class="flex flex-col text-label",
-          key="tab-body-showcase",
-          [render_showcase_tab(m, preview_ds)],
-        )
-    },
-  )
-
+fn render_workspace_header(
+  active_tab : StudioTab,
+  theme_name : String,
+  saved_themes : Array[SavedThemeEntry],
+  dirty : Bool,
+) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
   // Web #view-tabs: the sliding #view-indicator (bg-card shadow-sm) is expressed as the
   // selected tab's own background.
   let view_tabs : Array[@Ui.ViewNode[StudioMsg, @Ui.NoEnv]] = []
@@ -188,7 +168,7 @@ fn render_workspace(m : StudioModel) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
       ("gallery", "Components Gallery"),
       ("showcase", "App Showcase"),
     ] {
-    let on = tab.0 == tab_id_str(m.active_tab)
+    let on = tab.0 == tab_id_str(active_tab)
     view_tabs.push(
       shell_button(
         tab.1,
@@ -211,8 +191,8 @@ fn render_workspace(m : StudioModel) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
 
   // Web #dirty-pill: UI.pillNeutral / UI.pillDirty / UI.pillSaved.
   let mut in_library = false
-  for e in m.saved_themes {
-    if e.name == m.config.name {
+  for e in saved_themes {
+    if e.name == theme_name {
       in_library = true
     }
   }
@@ -221,55 +201,100 @@ fn render_workspace(m : StudioModel) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
       "px-2 py-0.5 rounded-full bg-elevated border border-border-soft", "text-[11px] font-semibold text-muted-foreground",
       "Not saved to library",
     )
-  } else if m.dirty {
+  } else if dirty {
     (
       "px-2 py-0.5 rounded-full bg-warning-soft border border-warning",
       "text-[11px] font-semibold text-foreground",
-      "Unsaved changes · \{m.config.name}",
+      "Unsaved changes · \{theme_name}",
     )
   } else {
     (
       "px-2 py-0.5 rounded-full bg-success-soft border border-success",
       "text-[11px] font-semibold text-foreground",
-      "Saved · \{m.config.name}",
+      "Saved · \{theme_name}",
     )
   }
 
-  let children : Array[@Ui.ViewNode[StudioMsg, @Ui.NoEnv]] = [
-    @UiNative.box(
-      class="flex flex-row flex-wrap items-center justify-between gap-3",
-      [
-        @UiNative.box(
-          class="relative flex flex-row flex-wrap items-center p-1 rounded-xl bg-elevated border border-border-soft",
-          view_tabs,
-        ),
-        @UiNative.box(class="flex flex-row flex-wrap items-center gap-2", [
-          @UiNative.box(class="\{pill_class} flex flex-row items-center", [
-            @UiNative.label(pill_text, class=pill_text_class),
-          ]),
-          shell_button(
-            "HOLT export",
-            CopyExport("mbt"),
-            "px-3 py-1.5 rounded-lg bg-secondary border border-border hover:bg-hover active:scale-[0.97]",
-            "text-xs font-semibold text-secondary-foreground",
-            testid="header-export-mbt",
-          ),
-          shell_button(
-            "Export & Share ↓",
-            JumpToExport,
-            "px-3 py-1.5 rounded-lg bg-primary border-0 hover:opacity-90 active:scale-[0.97]",
-            "text-xs font-semibold text-primary-foreground",
-            testid="header-export-btn",
-          ),
+  @UiNative.box(
+    key="ws-hdr",
+    class="flex flex-row flex-wrap items-center justify-between gap-3",
+    [
+      @UiNative.box(
+        class="relative flex flex-row flex-wrap items-center p-1 rounded-xl bg-elevated border border-border-soft",
+        view_tabs,
+      ),
+      @UiNative.box(class="flex flex-row flex-wrap items-center gap-2", [
+        @UiNative.box(class="\{pill_class} flex flex-row items-center", [
+          @UiNative.label(pill_text, class=pill_text_class),
         ]),
-      ],
+        shell_button(
+          "HOLT export",
+          CopyExport("mbt"),
+          "px-3 py-1.5 rounded-lg bg-secondary border border-border hover:bg-hover active:scale-[0.97]",
+          "text-xs font-semibold text-secondary-foreground",
+          testid="header-export-mbt",
+        ),
+        shell_button(
+          "Export & Share ↓",
+          JumpToExport,
+          "px-3 py-1.5 rounded-lg bg-primary border-0 hover:opacity-90 active:scale-[0.97]",
+          "text-xs font-semibold text-primary-foreground",
+          testid="header-export-btn",
+        ),
+      ]),
+    ],
+  )
+}
+
+///|
+fn render_workspace(
+  ctx : @Ui.ViewCtx[Unit],
+  m : StudioModel,
+  scales_slot : @Ui.BoundChildSlot[Unit, StudioModel, StudioMsg, @Ui.NoEnv],
+  gallery_slot : @Ui.BoundChildSlot[Unit, StudioModel, StudioMsg, @Ui.NoEnv],
+  showcase_slot : @Ui.BoundChildSlot[Unit, StudioModel, StudioMsg, @Ui.NoEnv],
+) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
+  let preview_ds = m.snapshot.design
+  // Web keeps all three `#view-*` regions in the DOM and toggles `hidden`.
+  // Native: each visited tab is a bound `UiEmitComp` with `props_eq` + `keep_alive`,
+  // so warm tab switches hit both `@Ui`'s `cached_render` and `@Reconciler`'s parked views.
+  let body = match m.active_tab {
+    Scales => scales_slot.place(ctx)
+    Gallery => gallery_slot.place(ctx)
+    Showcase => showcase_slot.place(ctx)
+  }
+
+  let children : Array[@Ui.ViewNode[StudioMsg, @Ui.NoEnv]] = [
+    ctx.child_on(
+      workspace_header_comp,
+      {
+        active_tab: m.active_tab,
+        theme_name: m.config.name,
+        saved_themes: m.saved_themes,
+        dirty: m.dirty,
+      },
+      on_emit=forward_msg,
+      key="ws-hdr",
     ),
-    render_kpi_strip(m, preview_ds),
+    ctx.child_on(
+      kpi_strip_comp,
+      {
+        snapshot: m.snapshot,
+        target: m.config.target,
+        enforce_wcag: m.config.enforce_wcag,
+        sheet_rules: m.sheet_rules,
+        sheet_bytes: m.sheet_bytes,
+        sheet_ms: m.sheet_ms,
+      },
+      on_emit=forward_msg,
+      key="ws-kpi",
+    ),
     body,
   ]
 
   let workspace_scroll = @UiNative.scroll(
     class="flex flex-col flex-1 min-w-0 h-full p-8 gap-6 max-w-[1440px] w-full mx-auto",
+    key="ws-scroll",
     testid="workspace-scroll",
     children,
   )
@@ -318,6 +343,7 @@ fn render_workspace(m : StudioModel) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
           title="Replace the HOLT theme?",
           design=preview_ds,
           on_dismiss=GallerySetDialogOpen(false),
+          key="ws-dialog",
         ),
         "gallery-dialog",
       ),
@@ -326,22 +352,27 @@ fn render_workspace(m : StudioModel) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
 
   if !m.toast_text.is_empty() {
     workspace_children.push(
-      @UiNative.box(class="absolute bottom-5 right-5 z-40 max-w-[420px]", [
-        @UiNative.with_testid(
-          @UiNative.toast(
-            title=m.toast_title,
-            body=m.toast_text,
-            design=preview_ds,
-            on_dismiss=ClearToast,
+      @UiNative.box(
+        key="ws-toast",
+        class="absolute bottom-5 right-5 z-40 max-w-[420px]",
+        [
+          @UiNative.with_testid(
+            @UiNative.toast(
+              title=m.toast_title,
+              body=m.toast_text,
+              design=preview_ds,
+              on_dismiss=ClearToast,
+            ),
+            "studio-toast",
           ),
-          "studio-toast",
-        ),
-      ]),
+        ],
+      ),
     )
   }
 
   @UiNative.box(
     class="relative flex flex-col flex-1 min-w-0 h-full bg-background text-foreground",
+    key="studio-workspace",
     testid="preview-workspace",
     workspace_children,
   )

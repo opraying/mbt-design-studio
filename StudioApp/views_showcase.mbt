@@ -67,8 +67,10 @@ let sc_threads : Array[(String, String, String, String)] = [
 fn sc_user_bubble(
   text : String,
   accent_bg : String,
+  key? : String,
 ) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
   @UiNative.box(
+    key?,
     class="self-end max-w-[80%] px-4 py-2.5 rounded-(--radius-card) \{accent_bg} shadow-xs",
     [
       @UiNative.paragraph(
@@ -206,15 +208,23 @@ fn render_agent_workbench(
     if sel {
       row.push(
         @UiNative.box(
+          key="sc-thread-bar",
           class="absolute left-0 top-2 bottom-2 w-0.5 rounded-full \{accent_bg}",
           [],
         ),
       )
     }
-    row.push(@UiNative.box(class="w-2 h-2 rounded-full \{t.1} shrink-0", []))
+    row.push(
+      @UiNative.box(
+        key="sc-thread-dot",
+        class="w-2 h-2 rounded-full \{t.1} shrink-0",
+        [],
+      ),
+    )
     row.push(
       @UiNative.label(
         t.2,
+        key="sc-thread-title",
         class=if sel {
           "truncate flex-1 text-sm text-foreground font-medium"
         } else {
@@ -225,6 +235,7 @@ fn render_agent_workbench(
     row.push(
       @UiNative.label(
         t.3,
+        key="sc-thread-age",
         class=if sel {
           "text-xs font-mono font-medium text-muted-foreground shrink-0"
         } else {
@@ -235,6 +246,7 @@ fn render_agent_workbench(
     thread_nodes.push(
       @UiNative.box(
         on_press=ShowcaseSelectThread(t.0),
+        key="sc-thread-\{t.0}",
         testid="showcase-thread-\{t.0}",
         class=if sel {
           "relative w-full flex flex-row items-center gap-2.5 h-9 pl-3 pr-2 rounded-(--radius-control) bg-sidebar-accent"
@@ -282,6 +294,7 @@ fn render_agent_workbench(
   let tool_nodes : Array[@Ui.ViewNode[StudioMsg, @Ui.NoEnv]] = [
     @UiNative.box(
       on_press=ShowcaseToggleTool,
+      key="sc-tool-hdr",
       testid="showcase-tool-toggle",
       class="w-full flex flex-row items-center justify-between gap-3 h-10 px-3.5 bg-panel",
       [
@@ -312,6 +325,7 @@ fn render_agent_workbench(
   if tool_open {
     tool_nodes.push(
       @UiNative.box(
+        key="sc-tool-body",
         class="p-3.5 bg-code border-t border-border overflow-hidden",
         [
           @UiNative.label(
@@ -334,10 +348,12 @@ fn render_agent_workbench(
   let agent_col : Array[@Ui.ViewNode[StudioMsg, @Ui.NoEnv]] = [
     @UiNative.paragraph(
       "The on-color was picked by a WCAG 2.1 ratio race, which overweights green. I switched it to an APCA + OKLCH rule and let the fill darken when white misses the target.",
+      key="sc-agent-intro",
       class="text-sm text-foreground",
     ),
     // Plan card
     @UiNative.box(
+      key="sc-agent-plan",
       class="p-3.5 rounded-(--radius-panel) bg-card [backdrop-filter:var(--surface-backdrop)] border border-border flex flex-col gap-2.5 shadow-xs",
       [
         sc_eyebrow("Plan"),
@@ -378,11 +394,13 @@ fn render_agent_workbench(
     ),
     // Tool call accordion
     @UiNative.box(
+      key="sc-agent-tool",
       class="rounded-(--radius-panel) border border-border overflow-hidden",
       tool_nodes,
     ),
     // Diff card
     @UiNative.box(
+      key="sc-agent-diff",
       class="rounded-(--radius-panel) border border-border overflow-hidden",
       [
         @UiNative.box(
@@ -421,6 +439,7 @@ fn render_agent_workbench(
   if m.showcase_approval == "pending" {
     agent_col.push(
       @UiNative.box(
+        key="sc-agent-approval",
         class="p-3.5 rounded-(--radius-panel) bg-accent border \{accent_border} flex flex-row flex-wrap items-center justify-between gap-3",
         [
           @UiNative.box(
@@ -465,23 +484,33 @@ fn render_agent_workbench(
     sc_user_bubble(
       "Green accent buttons render black text and look muddy. Fix it at the solver, not per component.",
       accent_bg,
+      key="sc-msg-user-0",
     ),
-    @UiNative.box(class="flex flex-row gap-3 max-w-[92%]", [
-      sc_msg_avatar(),
-      @UiNative.box(class="flex flex-col gap-3 min-w-0 flex-1", agent_col),
-    ]),
+    @UiNative.box(
+      key="sc-msg-agent-0",
+      class="flex flex-row gap-3 max-w-[92%]",
+      [
+        sc_msg_avatar(),
+        @UiNative.box(class="flex flex-col gap-3 min-w-0 flex-1", agent_col),
+      ],
+    ),
   ]
   // Composer submissions: user bubble + the agent's canned reply.
-  for msg in m.showcase_sent_messages {
-    message_nodes.push(sc_user_bubble(msg, accent_bg))
+  for i in 0..<m.showcase_sent_messages.length() {
+    let msg = m.showcase_sent_messages[i]
+    message_nodes.push(sc_user_bubble(msg, accent_bg, key="sc-msg-sent-u-\{i}"))
     message_nodes.push(
-      @UiNative.box(class="flex flex-row gap-3 max-w-[92%]", [
-        sc_msg_avatar(),
-        @UiNative.paragraph(
-          "On it — I’ll update the DesignSystemSpec for “\{m.config.name}” and re-run the \{snap.audit_total}-pair contrast audit.",
-          class="text-sm text-foreground pt-1",
-        ),
-      ]),
+      @UiNative.box(
+        key="sc-msg-sent-a-\{i}",
+        class="flex flex-row gap-3 max-w-[92%]",
+        [
+          sc_msg_avatar(),
+          @UiNative.paragraph(
+            "On it — I’ll update the DesignSystemSpec for “\{m.config.name}” and re-run the \{snap.audit_total}-pair contrast audit.",
+            class="text-sm text-foreground pt-1",
+          ),
+        ],
+      ),
     )
   }
 
@@ -538,21 +567,24 @@ fn render_agent_workbench(
       @UiNative.box(
         class="h-12 px-5 border-b border-border flex flex-row items-center justify-between gap-3",
         [
-          @UiNative.box(class="flex flex-row items-center gap-2.5 min-w-0", [
-            @UiNative.label(
-              thread_title,
-              class="text-sm font-semibold text-foreground truncate",
-            ),
-            @UiNative.box(
-              class="flex flex-row items-center h-6 px-2 shrink-0 rounded-full bg-panel border border-border-soft",
-              [
-                @UiNative.label(
-                  "herdr/moonbit-migration",
-                  class="text-xs font-mono text-muted-foreground whitespace-nowrap",
-                ),
-              ],
-            ),
-          ]),
+          @UiNative.box(
+            class="flex-1 flex flex-row items-center gap-2.5 min-w-0",
+            [
+              @UiNative.label(
+                thread_title,
+                class="text-sm font-semibold text-foreground truncate min-w-0",
+              ),
+              @UiNative.box(
+                class="flex flex-row items-center h-6 px-2 min-w-0 overflow-hidden rounded-full bg-panel border border-border-soft",
+                [
+                  @UiNative.label(
+                    "herdr/moonbit-migration",
+                    class="text-xs font-mono text-muted-foreground truncate min-w-0",
+                  ),
+                ],
+              ),
+            ],
+          ),
           @UiNative.box(class="flex flex-row items-center gap-2 shrink-0", [
             @UiNative.box(
               class="flex flex-row items-center gap-1.5 h-6 px-2.5 rounded-full bg-success-soft border border-success",
@@ -579,7 +611,7 @@ fn render_agent_workbench(
         ],
       ),
       @UiNative.scroll(
-        class="flex-1 p-5 flex flex-col gap-4 max-h-[560px]",
+        class="flex-1 p-5 flex flex-col gap-4 h-[560px]",
         message_nodes,
       ),
       // Composer (#app-composer)
