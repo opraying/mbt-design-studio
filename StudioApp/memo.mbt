@@ -794,7 +794,8 @@ fn showcase_tab_props_eq(a : ShowcaseTabProps, b : ShowcaseTabProps) -> Bool {
   ma.showcase_composer == mb.showcase_composer &&
   physical_equal(ma.showcase_sent_messages, mb.showcase_sent_messages) &&
   ma.showcase_dash_nav == mb.showcase_dash_nav &&
-  ma.showcase_invite_email == mb.showcase_invite_email
+  ma.showcase_invite_email == mb.showcase_invite_email &&
+  (ma.viewport_w < 1180.0) == (mb.viewport_w < 1180.0)
 }
 
 ///|

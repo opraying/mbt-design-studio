@@ -15,6 +15,7 @@ import {
 }
 
 import {
+  "opraying/ui-host/HostAppKit",
   "opraying/ui-host/HostTesting",
 } for "wbtest"
 

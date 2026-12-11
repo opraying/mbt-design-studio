@@ -12,6 +12,8 @@ import {
 }
 
 import {
+  "moonbitlang/core/env",
+  "opraying/ui-host/HostTesting",
   "opraying/ui-native/UiNativeTesting",
   "opraying/ui-native/UiNativeReconciler",
 } for "test"

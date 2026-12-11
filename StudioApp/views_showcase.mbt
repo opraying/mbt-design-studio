@@ -519,7 +519,12 @@ fn render_agent_workbench(
     )
   }
 
-  @UiNative.box(class="grid grid-cols-[232px_1fr_296px] min-h-[680px]", [
+  let workspace_grid_cls = if m.viewport_w < 1180.0 {
+    "flex flex-col min-h-[680px]"
+  } else {
+    "grid grid-cols-[232px_1fr_296px] min-h-[680px]"
+  }
+  @UiNative.box(class=workspace_grid_cls, [
     // ── Left nav rail ──
     @UiNative.box(
       class="flex flex-col bg-sidebar border-r border-sidebar-border p-3 gap-4 min-w-0",
