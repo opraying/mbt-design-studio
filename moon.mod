@@ -35,6 +35,7 @@ import {
   "opraying/tailwind@0.5.11",
   "opraying/fabric@0.5.21",
   "opraying/reconciler@0.1.5",
+  "opraying/reactive@0.1.4",
   "opraying/ui@0.5.8",
   "opraying/ui-kit@0.7.15",
   "opraying/ui-host@0.1.30",

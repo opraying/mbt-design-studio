@@ -421,11 +421,12 @@ fn render_ramp_chart(
 }
 
 ///|
-fn render_swatch_inspector(
+fn[PProps] render_swatch_inspector(
+  ctx : @Ui.ViewCtx[PProps],
+  dispatch_ref : Ref[(StudioMsg) -> Unit],
   hue_name : String,
   sw : @StudioCore.SwatchInfo,
   surface_hex : String,
-  ds : @TailwindTokens.DesignSystemSpec,
 ) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
   let cvd_chips : Array[@Ui.ViewNode[StudioMsg, @Ui.NoEnv]] = []
   for trip in @StudioCore.cvd_previews(sw.hex) {
@@ -481,19 +482,21 @@ fn render_swatch_inspector(
             ]),
           ]),
           @UiNative.box(class="flex flex-row items-center gap-1.5 shrink-0", [
-            @UiKit.button(
+            @UiKitComponents.button(
+              ctx,
               "Copy HEX",
               variant="primary",
               size="sm",
-              design=ds,
-              on_press=CopyText("Swatch HEX", sw.hex),
+              on_press=fn(_) {
+                (dispatch_ref.val)(CopyText("Swatch HEX", sw.hex))
+              },
             ),
-            @UiKit.button(
+            @UiKitComponents.button(
+              ctx,
               "Close",
               variant="outline",
               size="sm",
-              design=ds,
-              on_press=ClearSwatchInspector,
+              on_press=fn(_) { (dispatch_ref.val)(ClearSwatchInspector) },
             ),
           ]),
         ],
@@ -862,9 +865,9 @@ fn render_live_component_preview(
 
 ///|
 /// Section 5: `#token-filter` + `#token-grid` (JS `renderTokens`).
-fn render_tokens_section(
+fn[PProps] render_tokens_section(
+  ctx : @Ui.ViewCtx[PProps],
   m : StudioModel,
-  ds : @TailwindTokens.DesignSystemSpec,
 ) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
   let q = m.token_filter.trim().to_lower()
   let surface_hex = m.snapshot.surface_hex
@@ -918,17 +921,13 @@ fn render_tokens_section(
           sc_heading(
             "5. Semantic Tokens", "All generated Tailwind v4 / shadcn tokens for the active mode, measured against the surface. Click any token to inspect.",
           ),
-          @UiNative.with_class(
-            @UiNative.with_testid(
-              @UiKit.input(
-                value=m.token_filter,
-                placeholder="Filter tokens…",
-                design=ds,
-                on_input=fn(v) { SetTokenFilter(v) },
-              ),
-              "token-filter-input",
-            ),
-            "w-[200px] px-3 py-1.5 rounded-lg bg-control text-foreground border border-border text-xs outline-none focus:ring-2 focus:ring-ring",
+          @UiNative.input(
+            ctx,
+            value=m.token_filter,
+            placeholder="Filter tokens…",
+            on_input=fn(v) { (m.dispatch_ref.val)(SetTokenFilter(v)) },
+            testid="token-filter-input",
+            class="w-[200px] px-3 py-1.5 rounded-lg bg-control text-foreground border border-border text-xs outline-none focus:ring-2 focus:ring-ring",
           ),
         ],
       ),
@@ -1032,9 +1031,9 @@ fn render_audit_section(m : StudioModel) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
 
 ///|
 /// Section 7: `#export` (HOLT one-click export, `#export-tabs`, `#css-out`, import).
-fn render_export_section(
+fn[PProps] render_export_section(
+  ctx : @Ui.ViewCtx[PProps],
   m : StudioModel,
-  ds : @TailwindTokens.DesignSystemSpec,
 ) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
   let slug = @StudioCore.slugify(m.config.name)
   let exports : Array[(String, String, String)] = [
@@ -1233,17 +1232,13 @@ fn render_export_section(
               ),
             ],
           ),
-          @UiNative.with_class(
-            @UiNative.with_testid(
-              @UiKit.textarea(
-                value=m.import_json_text,
-                placeholder="Paste studio JSON or a share URL…",
-                design=ds,
-                on_input=fn(v) { SetImportJson(v) },
-              ),
-              "import-json-input",
-            ),
-            "w-full h-[55.5px] px-3 py-2 rounded-lg bg-control text-foreground border border-border text-[11px] font-mono outline-none resize-y focus:ring-2 focus:ring-ring",
+          @UiNative.text_area(
+            ctx,
+            value=m.import_json_text,
+            placeholder="Paste studio JSON or a share URL…",
+            on_input=fn(v) { (m.dispatch_ref.val)(SetImportJson(v)) },
+            testid="import-json-input",
+            class="w-full h-[55.5px] px-3 py-2 rounded-lg bg-control text-foreground border border-border text-[11px] font-mono outline-none resize-y focus:ring-2 focus:ring-ring",
           ),
           @UiNative.box(class="flex flex-row flex-wrap gap-1.5", [
             sc_button(
@@ -1486,7 +1481,6 @@ fn render_scales_tab(
   m : StudioModel,
 ) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
   let snap = m.snapshot
-  let ds = snap.design
   let grid_rows : Array[@Ui.ViewNode[StudioMsg, @Ui.NoEnv]] = [
     ctx.child_on(
       scales_hue_header_comp,
@@ -1525,7 +1519,13 @@ fn render_scales_tab(
   match m.selected_swatch {
     Some((hue_name, sw)) =>
       section2_children.push(
-        render_swatch_inspector(hue_name, sw, snap.surface_hex, ds),
+        render_swatch_inspector(
+          ctx,
+          m.dispatch_ref,
+          hue_name,
+          sw,
+          snap.surface_hex,
+        ),
       )
     None => ()
   }

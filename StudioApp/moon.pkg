@@ -1,9 +1,12 @@
 import {
+  "opraying/reactive/Reactive",
   "opraying/ui/Ui",
   "opraying/tailwind/TailwindTokens",
   "opraying/ui-host/UiCanvas",
   "opraying/ui-host/UiHost",
-  "opraying/ui-kit/UiKit",
+  "opraying/ui-kit/UiKitAuthoring",
+  "opraying/ui-kit/UiKitComponents",
+  "opraying/ui-kit/UiKitSkinCore",
   "opraying/ui-native/UiNative",
   "opraying/design-studio/StudioCore",
 }

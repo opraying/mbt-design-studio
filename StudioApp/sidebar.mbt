@@ -130,26 +130,29 @@ fn sb_select_field(
 
 ///|
 /// Web `<input type="range">` (UA sheet: 16px tall, 2px margin, `accent-color: primary`).
-fn sb_range(
+fn[PProps] sb_range(
+  ctx : @Ui.ViewCtx[PProps],
+  dispatch_ref : Ref[(StudioMsg) -> Unit],
   value : Double,
   min : Double,
   max : Double,
   step : Double,
-  design : @TailwindTokens.DesignSystemSpec,
   label : String,
   on_change? : (Double) -> StudioMsg,
   disabled~ : Bool = false,
+  testid? : String,
 ) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
-  @UiKit.slider(
+  let _ = step
+  @UiKitComponents.slider(
+    ctx,
     value~,
     min~,
     max~,
-    step~,
-    design~,
     disabled~,
     label~,
-    on_change?,
-    extra_class="h-4 my-0.5",
+    on_change?=on_change.map(fn(f) { fn(v) { (dispatch_ref.val)(f(v)) } }),
+    testid?,
+    class="h-4 my-0.5",
   )
 }
 
@@ -764,7 +767,6 @@ fn render_sidebar(
   ctx : @Ui.ViewCtx[SidebarProps],
   m : StudioModel,
 ) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
-  let ds = m.snapshot.chrome_design
   let cfg = m.config
   let shape = cfg.shape
   let sec_open = fn(k : String) -> Bool {
@@ -952,13 +954,16 @@ fn render_sidebar(
               class="font-mono text-[11px] leading-4 font-bold text-text-accent",
             ),
           ]),
-          @UiNative.with_testid(
-            sb_range(cfg.contrast, 0.0, 100.0, 1.0, ds, "Surface contrast", on_change=fn(
-              v,
-            ) {
-              SetSurfaceContrast(v)
-            }),
-            "surface-contrast-slider",
+          sb_range(
+            ctx,
+            m.dispatch_ref,
+            cfg.contrast,
+            0.0,
+            100.0,
+            1.0,
+            "Surface contrast",
+            on_change=fn(v) { SetSurfaceContrast(v) },
+            testid="surface-contrast-slider",
           ),
           @UiNative.box(class="flex flex-row justify-between", [
             @UiNative.label(
@@ -1054,7 +1059,15 @@ fn render_sidebar(
             } else {
               "\{sb_num(shown)}px"
             },
-            sb_range(shown, 0.0, 40.0, 1.0, ds, "\{pair.1} radius"),
+            sb_range(
+              ctx,
+              m.dispatch_ref,
+              shown,
+              0.0,
+              40.0,
+              1.0,
+              "\{pair.1} radius",
+            ),
             ctl=true,
             auto=is_auto,
           ),
@@ -1066,7 +1079,15 @@ fn render_sidebar(
           sb_slider_row(
             label,
             "auto · \{sb_num(shape.border_width)}px",
-            sb_range(shape.border_width, 0.0, 4.0, 0.5, ds, "\{label} border"),
+            sb_range(
+              ctx,
+              m.dispatch_ref,
+              shape.border_width,
+              0.0,
+              4.0,
+              0.5,
+              "\{label} border",
+            ),
             ctl=true,
             auto=true,
           ),
@@ -1076,11 +1097,16 @@ fn render_sidebar(
         sb_slider_row(
           "Spacing unit",
           "\{sb_num(shape.spacing_unit)}px",
-          sb_range(shape.spacing_unit, 2.0, 8.0, 0.5, ds, "Spacing unit", on_change=fn(
-            v,
-          ) {
-            SetSpacingUnit(v)
-          }),
+          sb_range(
+            ctx,
+            m.dispatch_ref,
+            shape.spacing_unit,
+            2.0,
+            8.0,
+            0.5,
+            "Spacing unit",
+            on_change=fn(v) { SetSpacingUnit(v) },
+          ),
         ),
         @UiNative.box(class="flex flex-col gap-1", [
           @UiNative.label(
@@ -1104,13 +1130,16 @@ fn render_sidebar(
         sb_slider_row(
           "Radius scale",
           "×\{sb_fixed(shape.radius_scale, 2)}",
-          @UiNative.with_testid(
-            sb_range(shape.radius_scale, 0.0, 2.0, 0.05, ds, "Radius scale", on_change=fn(
-              v,
-            ) {
-              SetRadiusScale(v)
-            }),
-            "radius-scale-slider",
+          sb_range(
+            ctx,
+            m.dispatch_ref,
+            shape.radius_scale,
+            0.0,
+            2.0,
+            0.05,
+            "Radius scale",
+            on_change=fn(v) { SetRadiusScale(v) },
+            testid="radius-scale-slider",
           ),
         ),
         sb_eyebrow("Radii overrides (px)"),
@@ -1130,22 +1159,28 @@ fn render_sidebar(
         sb_slider_row(
           "Default",
           "\{sb_num(shape.border_width)}px",
-          sb_range(shape.border_width, 0.0, 4.0, 0.5, ds, "Border width", on_change=fn(
-            v,
-          ) {
-            SetBorderWidth(v)
-          }),
+          sb_range(
+            ctx,
+            m.dispatch_ref,
+            shape.border_width,
+            0.0,
+            4.0,
+            0.5,
+            "Border width",
+            on_change=fn(v) { SetBorderWidth(v) },
+          ),
         ),
         @UiNative.box(class="flex flex-col gap-2", border_rows),
         sb_slider_row(
           "Shadow strength",
           "×\{sb_fixed(shape.shadow_strength, 1)}",
           sb_range(
+            ctx,
+            m.dispatch_ref,
             shape.shadow_strength,
             0.0,
             3.0,
             0.1,
-            ds,
             "Shadow strength",
             on_change=fn(v) { SetShadowStrength(v) },
           ),
@@ -1179,18 +1214,27 @@ fn render_sidebar(
           sb_slider_row(
             "Edge depth",
             "\{sb_num(shape.depth)}px",
-            sb_range(shape.depth, 0.0, 12.0, 1.0, ds, "Edge depth"),
+            sb_range(
+              ctx,
+              m.dispatch_ref,
+              shape.depth,
+              0.0,
+              12.0,
+              1.0,
+              "Edge depth",
+            ),
             ctl=true,
           ),
           sb_slider_row(
             "Texture strength",
             "×\{sb_fixed(shape.texture_strength, 1)}",
             sb_range(
+              ctx,
+              m.dispatch_ref,
               shape.texture_strength,
               0.0,
               3.0,
               0.1,
-              ds,
               "Texture strength",
             ),
             ctl=true,
@@ -1244,22 +1288,28 @@ fn render_sidebar(
           sb_slider_row(
             "Size scale",
             "×\{sb_fixed(cfg.type_scale, 2)}",
-            sb_range(cfg.type_scale, 0.75, 1.5, 0.01, ds, "Size scale", on_change=fn(
-              v,
-            ) {
-              SetTypeScale(v)
-            }),
+            sb_range(
+              ctx,
+              m.dispatch_ref,
+              cfg.type_scale,
+              0.75,
+              1.5,
+              0.01,
+              "Size scale",
+              on_change=fn(v) { SetTypeScale(v) },
+            ),
             ctl=true,
           ),
           sb_slider_row(
             "Line-height scale",
             "×\{sb_fixed(cfg.type_leading, 2)}",
             sb_range(
+              ctx,
+              m.dispatch_ref,
               cfg.type_leading,
               0.8,
               1.4,
               0.01,
-              ds,
               "Line-height scale",
               on_change=fn(v) { SetTypeLeading(v) },
             ),
@@ -1299,11 +1349,16 @@ fn render_sidebar(
               "duration-\{k}"
             },
             "\{sb_num(v)}ms",
-            sb_range(v, 0.0, 1000.0, 10.0, ds, "duration-\{k}", on_change=fn(
-              x,
-            ) {
-              SetDuration(k, x)
-            }),
+            sb_range(
+              ctx,
+              m.dispatch_ref,
+              v,
+              0.0,
+              1000.0,
+              10.0,
+              "duration-\{k}",
+              on_change=fn(x) { SetDuration(k, x) },
+            ),
             ctl=true,
           ),
         )
@@ -1347,15 +1402,24 @@ fn render_sidebar(
           sb_slider_row(
             "Stiffness",
             sb_num(sp_k),
-            sb_range(sp_k, 20.0, 1000.0, 1.0, ds, "Stiffness", on_change=fn(v) {
-              SetSpringParam(0, v)
-            }),
+            sb_range(
+              ctx,
+              m.dispatch_ref,
+              sp_k,
+              20.0,
+              1000.0,
+              1.0,
+              "Stiffness",
+              on_change=fn(v) { SetSpringParam(0, v) },
+            ),
             ctl=true,
           ),
           sb_slider_row(
             "Damping",
             sb_num(sp_d),
-            sb_range(sp_d, 1.0, 80.0, 0.5, ds, "Damping", on_change=fn(v) {
+            sb_range(ctx, m.dispatch_ref, sp_d, 1.0, 80.0, 0.5, "Damping", on_change=fn(
+              v,
+            ) {
               SetSpringParam(1, v)
             }),
             ctl=true,
@@ -1363,7 +1427,9 @@ fn render_sidebar(
           sb_slider_row(
             "Mass",
             sb_num(sp_m),
-            sb_range(sp_m, 0.2, 5.0, 0.1, ds, "Mass", on_change=fn(v) {
+            sb_range(ctx, m.dispatch_ref, sp_m, 0.2, 5.0, 0.1, "Mass", on_change=fn(
+              v,
+            ) {
               SetSpringParam(2, v)
             }),
             ctl=true,
@@ -1434,18 +1500,17 @@ fn render_sidebar(
                 class="font-mono text-[11px] leading-4 font-bold text-text-accent",
               ),
             ]),
-            @UiNative.with_testid(
-              sb_range(
-                cfg.cvd_severity * 100.0,
-                0.0,
-                100.0,
-                5.0,
-                ds,
-                "Severity",
-                on_change=fn(v) { SetCvdSeverity(v / 100.0) },
-                disabled=cvd_off,
-              ),
-              "cvd-severity-slider",
+            sb_range(
+              ctx,
+              m.dispatch_ref,
+              cfg.cvd_severity * 100.0,
+              0.0,
+              100.0,
+              5.0,
+              "Severity",
+              on_change=fn(v) { SetCvdSeverity(v / 100.0) },
+              disabled=cvd_off,
+              testid="cvd-severity-slider",
             ),
           ],
         ),

@@ -83,6 +83,11 @@ pub(all) struct StudioModel {
   sheet_rules : Int32
   sheet_bytes : Int32
   sheet_ms : Double
+  preview_env_ref : @UiKitAuthoring.KitEnvRef
+  chrome_env_ref : @UiKitAuthoring.KitEnvRef
+  dialog_open_sig : @Reactive.Signal[Bool]
+  dispatch_ref : Ref[(StudioMsg) -> Unit]
+  skin_rev : Ref[Int32]
 }
 
 ///|
@@ -182,6 +187,18 @@ pub(all) enum StudioMsg {
 }
 
 ///|
+fn make_studio_skin(
+  ds : @TailwindTokens.DesignSystemSpec,
+  rev : Int32,
+) -> @UiKitSkinCore.Skin {
+  @UiKitSkinCore.Skin::new(
+    "\{ds.name}#\{rev}",
+    base=ds,
+    palette=@UiKitSkinCore.palette_from_tokens(ds),
+  )
+}
+
+///|
 fn StudioModel::with_config(
   self : StudioModel,
   cfg : @StudioCore.StudioConfig,
@@ -194,6 +211,22 @@ fn StudioModel::with_config(
   let compute_ms = (studio_clock.val)() - t0
   hub.set_scoped_design("preview", snapshot.design, dark=cfg.is_dark)
   hub.set_scoped_design("chrome", snapshot.chrome_design, dark=cfg.is_dark)
+  self.skin_rev.val += 1
+  let rev = self.skin_rev.val
+  match self.preview_env_ref.env() {
+    Some(env) => {
+      ignore(env.skin.set(make_studio_skin(snapshot.design, rev)))
+      ignore(env.dark.set(cfg.is_dark))
+    }
+    None => ()
+  }
+  match self.chrome_env_ref.env() {
+    Some(env) => {
+      ignore(env.skin.set(make_studio_skin(snapshot.chrome_design, rev)))
+      ignore(env.dark.set(cfg.is_dark))
+    }
+    None => ()
+  }
   {
     ..self,
     config: cfg,
@@ -344,8 +377,14 @@ pub fn studio_app_with(
     },
     on_emit=forward_msg,
   )
+  let dispatch_ref : Ref[(StudioMsg) -> Unit] = Ref(fn(_) { () })
   @Ui.UiComp::make(
     "DesignSystemStudio",
+    shares=[
+      @UiKitAuthoring.kit_env_share(fn(m : StudioModel) {
+        Some(m.preview_env_ref)
+      }),
+    ],
     children=[scales_slot.decl(), gallery_slot.decl(), showcase_slot.decl()],
     init=fn(ctx) {
       let cfg = @StudioCore.find_preset_config(preset_id).unwrap_or_else(fn() {
@@ -357,6 +396,18 @@ pub fn studio_app_with(
       hub.set_design_system(snapshot.chrome_design)
       hub.set_scoped_design("preview", snapshot.design, dark=cfg.is_dark)
       hub.set_scoped_design("chrome", snapshot.chrome_design, dark=cfg.is_dark)
+      let skin_rev : Ref[Int32] = Ref(1)
+      let preview_env = @UiKitComponents.catalog_env(
+        make_studio_skin(snapshot.design, skin_rev.val),
+      )
+      ignore(preview_env.dark.set(cfg.is_dark))
+      let chrome_env = @UiKitComponents.catalog_env(
+        make_studio_skin(snapshot.chrome_design, skin_rev.val),
+      )
+      ignore(chrome_env.dark.set(cfg.is_dark))
+      let preview_env_ref = @UiKitAuthoring.KitEnvRef::new(preview_env)
+      let chrome_env_ref = @UiKitAuthoring.KitEnvRef::new(chrome_env)
+      let dialog_open_sig = @Reactive.Signal::new(false)
       let open_sections : Map[String, Bool] = Map([
         ("theme", true),
         ("appearance", true),
@@ -422,6 +473,11 @@ pub fn studio_app_with(
         sheet_rules: 0,
         sheet_bytes: 0,
         sheet_ms: 0.0,
+        preview_env_ref,
+        chrome_env_ref,
+        dialog_open_sig,
+        dispatch_ref,
+        skin_rev,
       })
     },
     update=fn(ctx, msg) {
@@ -885,8 +941,10 @@ pub fn studio_app_with(
               id
             },
           })
-        GallerySetDialogOpen(open) =>
+        GallerySetDialogOpen(open) => {
+          ignore(m.dialog_open_sig.set(open))
           ctx.set({ ..m, gallery_dialog_open: open, })
+        }
         GallerySetDemoTab(gallery_demo_tab) =>
           ctx.set({ ..m, gallery_demo_tab, })
         GallerySetPage(gallery_page) => ctx.set({ ..m, gallery_page, })
@@ -974,6 +1032,10 @@ pub fn studio_app_with(
           fn(d) { ViewportResized(d.width) },
           key="viewport",
         ),
+        @Ui.SubItem::make_sync("studio-dispatch", fn(emit) {
+          dispatch_ref.val = emit
+          fn() { dispatch_ref.val = fn(_) { () } }
+        }),
       ]
     },
     view=fn(ctx, m) {

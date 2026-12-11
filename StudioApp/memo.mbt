@@ -95,13 +95,18 @@ let sb_presets_body_comp : @Ui.UiEmitComp[
 ///|
 let sidebar_comp : @Ui.UiEmitComp[
   SidebarProps,
-  Unit,
+  @UiKitAuthoring.KitEnvRef,
   StudioMsg,
   StudioMsg,
   @Ui.NoEnv,
-] = memo_section("StudioSidebar", sidebar_props_eq, fn(ctx, p) {
-  render_sidebar(ctx, p.model)
-})
+] = @UiNative.emit_component(
+  "StudioSidebar",
+  init=fn(ctx) { ctx.set(ctx.props().model.chrome_env_ref) },
+  update=fn(ctx, msg) { ctx.emit(msg) },
+  shares=[@UiKitAuthoring.kit_env_share(fn(r) { Some(r) })],
+  view=fn(ctx, _env_ref) { render_sidebar(ctx, ctx.props().model) },
+  props_eq=sidebar_props_eq,
+)
 
 ///|
 priv struct HeaderProps {
@@ -305,7 +310,7 @@ let scales_tokens_comp : @Ui.UiEmitComp[
     physical_equal(a.model.snapshot, b.model.snapshot) &&
     a.model.token_filter == b.model.token_filter
   },
-  fn(_ctx, p) { render_tokens_section(p.model, p.model.snapshot.design) },
+  fn(ctx, p) { render_tokens_section(ctx, p.model) },
 )
 
 ///|
@@ -346,7 +351,7 @@ let scales_export_comp : @Ui.UiEmitComp[
     a.model.export_format == b.model.export_format &&
     a.model.import_json_text == b.model.import_json_text
   },
-  fn(_ctx, p) { render_export_section(p.model, p.model.snapshot.design) },
+  fn(ctx, p) { render_export_section(ctx, p.model) },
 )
 
 ///|
@@ -391,6 +396,7 @@ let scales_tab_comp : @Ui.UiEmitComp[
 ///|
 priv struct GalSnapProps {
   snapshot : @StudioCore.StudioSnapshot
+  dispatch_ref : Ref[(StudioMsg) -> Unit]
 }
 
 ///|
@@ -412,7 +418,7 @@ let gal_hero_comp : @Ui.UiEmitComp[
     physical_equal(a.model.config, b.model.config) &&
     a.model.active_preset_id == b.model.active_preset_id
   },
-  fn(_ctx, p) { gal_hero(p.model, p.model.snapshot.design) },
+  fn(ctx, p) { gal_hero(ctx, p.model, p.model.snapshot.design) },
 )
 
 ///|
@@ -425,7 +431,7 @@ let gal_buttons_comp : @Ui.UiEmitComp[
 ] = memo_section(
   "GalButtons",
   fn(a, b) { physical_equal(a.snapshot, b.snapshot) },
-  fn(_ctx, p) { gal_buttons(p.snapshot.design) },
+  fn(ctx, p) { gal_buttons(ctx, p.dispatch_ref) },
 )
 
 ///|
@@ -521,6 +527,7 @@ let gal_forms_switches_comp : @Ui.UiEmitComp[
 priv struct GalFormsSliderProps {
   snapshot : @StudioCore.StudioSnapshot
   slider : Double
+  dispatch_ref : Ref[(StudioMsg) -> Unit]
 }
 
 ///|
@@ -533,7 +540,7 @@ let gal_forms_slider_comp : @Ui.UiEmitComp[
 ] = memo_section(
   "GalFormsSlider",
   fn(a, b) { physical_equal(a.snapshot, b.snapshot) && a.slider == b.slider },
-  fn(_ctx, p) { gal_forms_slider(p.slider, p.snapshot.design) },
+  fn(ctx, p) { gal_forms_slider(ctx, p.dispatch_ref, p.slider) },
 )
 
 ///|
@@ -627,7 +634,7 @@ let gal_motion_comp : @Ui.UiEmitComp[
 ] = memo_section(
   "GalMotion",
   fn(a, b) { physical_equal(a.snapshot, b.snapshot) },
-  fn(_ctx, p) { gal_motion(p.snapshot.design) },
+  fn(ctx, p) { gal_motion(ctx, p.dispatch_ref, p.snapshot.design) },
 )
 
 ///|
@@ -674,7 +681,7 @@ let gal_overlays_comp : @Ui.UiEmitComp[
       b.model.gallery_dismissed_alerts,
     )
   },
-  fn(_ctx, p) { gal_overlays(p.model, p.model.snapshot.design) },
+  fn(ctx, p) { gal_overlays(ctx, p.model) },
 )
 
 ///|
@@ -687,7 +694,7 @@ let gal_cards_comp : @Ui.UiEmitComp[
 ] = memo_section(
   "GalCards",
   fn(a, b) { physical_equal(a.snapshot, b.snapshot) },
-  fn(_ctx, p) { gal_cards(p.snapshot.design) },
+  fn(ctx, p) { gal_cards(ctx, p.dispatch_ref) },
 )
 
 ///|
@@ -712,7 +719,7 @@ let gal_table_comp : @Ui.UiEmitComp[
       b.model.gallery_selected_invoices,
     )
   },
-  fn(_ctx, p) { gal_table(p.model, p.model.snapshot.design) },
+  fn(ctx, p) { gal_table(ctx, p.model) },
 )
 
 ///|

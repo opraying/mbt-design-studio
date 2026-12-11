@@ -3,9 +3,12 @@ package "opraying/design-studio/StudioApp"
 
 import {
   "moonbitlang/core/debug",
+  "moonbitlang/core/ref",
   "opraying/design-studio/StudioCore",
+  "opraying/reactive/Reactive",
   "opraying/ui-host/UiHost",
   "opraying/ui-host/UiHostCore",
+  "opraying/ui-kit/UiKitAuthoring",
   "opraying/ui/Ui",
 }
 
@@ -104,6 +107,11 @@ pub(all) struct StudioModel {
   sheet_rules : Int32
   sheet_bytes : Int32
   sheet_ms : Double
+  preview_env_ref : @UiKitAuthoring.KitEnvRef
+  chrome_env_ref : @UiKitAuthoring.KitEnvRef
+  dialog_open_sig : @Reactive.Signal[Bool]
+  dispatch_ref : @ref.Ref[(StudioMsg) -> Unit]
+  skin_rev : @ref.Ref[Int32]
 }
 
 pub(all) enum StudioMsg {

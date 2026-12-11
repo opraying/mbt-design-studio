@@ -6,7 +6,8 @@
 /// accordion grid-rows trick) are expressed as model-driven conditionals.
 
 ///|
-/// Showcase action button backed by `@UiKit.button` with Signature-Style press feedback.
+/// Showcase action button backed by `@UiNative.row_button` + `@UiKitSkinCore.part_class`
+/// with Signature-Style press feedback.
 fn show_button(
   ds : @TailwindTokens.DesignSystemSpec,
   text : String,
@@ -17,16 +18,20 @@ fn show_button(
   label_class~ : String,
   testid? : String,
 ) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
-  @UiKit.button(
-    text,
-    design=ds,
-    variant~,
-    size~,
-    on_press~,
-    label_class~,
-    extra_class=box_class,
-    testid?,
+  let motion = "hover:[translate:var(--lift-x)_var(--lift-y)] active:[translate:var(--press-x)_var(--press-y)] active:[scale:var(--press-scale)]"
+  let root_cls = @UiKitSkinCore.part_class(
+    ds,
+    "button.root.\{variant}.\{size}",
+    extra="\{motion} \{box_class}",
   )
+  let label_key = match size {
+    "sm" | "lg" | "icon" => "button.label.\{variant}.\{size}"
+    _ => "button.label.\{variant}"
+  }
+  let lbl_cls = @UiKitSkinCore.part_class(ds, label_key, extra=label_class)
+  @UiNative.row_button(on_press~, testid?, class=root_cls, [
+    @UiNative.label(text, class=lbl_cls),
+  ])
 }
 
 ///|

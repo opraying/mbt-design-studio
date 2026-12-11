@@ -4,7 +4,7 @@
 /// active tab content (`Scales` / `Gallery` / `Showcase`), and modal overlays.
 
 ///|
-/// Build a custom-styled `ui:row-button` toggle switch with explicit ARIA
+/// Build a custom-styled `ui:row_button` toggle switch with explicit ARIA
 /// `role="switch"`, `aria-label`, and `aria-checked` so screen readers and
 /// automated craft audits can identify icon-less visual switches.
 fn aria_switch_box(
@@ -15,7 +15,7 @@ fn aria_switch_box(
   testid? : String,
   children : ArrayView[@Ui.ViewNode[StudioMsg, @Ui.NoEnv]],
 ) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
-  let mut b = @Ui.ViewBuilder::make("ui:row-button")
+  let mut b = @Ui.ViewBuilder::make("ui:row_button")
     .prop_str("chrome", @UiNative.encode_chrome_mode(Styled))
     .prop_str("class", class)
     .prop_str("__box_col", "1")
@@ -340,42 +340,41 @@ fn render_workspace(
     },
   ]
 
-  if m.gallery_dialog_open {
-    workspace_children.push(
-      @UiNative.with_testid(
-        @UiKit.dialog(
-          [
-            @UiNative.paragraph(
-              "This overwrites design_system() in the migration branch. You can restore the previous spec from history.",
-              class="text-xs text-muted-foreground",
-            ),
-            @UiNative.box(class="flex flex-row justify-end gap-2 pt-2", [
-              @UiKit.button(
-                "Cancel",
-                variant="outline",
-                size="sm",
-                design=preview_ds,
-                on_press=GallerySetDialogOpen(false),
-              ),
-              @UiKit.button(
-                "Confirm",
-                variant="primary",
-                size="sm",
-                design=preview_ds,
-                on_press=GallerySetDialogOpen(false),
-              ),
-            ]),
-          ],
-          open=true,
-          title="Replace the HOLT theme?",
-          design=preview_ds,
-          on_dismiss=GallerySetDialogOpen(false),
-          key="ws-dialog",
-        ),
-        "gallery-dialog",
+  let dialog_content : @Ui.ViewNode[StudioMsg, @Ui.NoEnv] = @UiNative.box(
+    class="flex flex-col gap-2",
+    [
+      @UiNative.label(
+        "Replace the HOLT theme?",
+        class=@UiKitSkinCore.part_class(preview_ds, "card.title"),
       ),
-    )
-  }
+      @UiNative.paragraph(
+        "This overwrites design_system() in the migration branch. You can restore the previous spec from history.",
+        class="text-xs text-muted-foreground",
+      ),
+      @UiNative.box(class="flex flex-row justify-end gap-2 pt-2", [
+        @UiKitComponents.button(ctx, "Cancel", variant="outline", size="sm", on_press=fn(
+          _,
+        ) {
+          (m.dispatch_ref.val)(GallerySetDialogOpen(false))
+        }),
+        @UiKitComponents.button(ctx, "Confirm", variant="primary", size="sm", on_press=fn(
+          _,
+        ) {
+          (m.dispatch_ref.val)(GallerySetDialogOpen(false))
+        }),
+      ]),
+    ],
+  )
+  workspace_children.push(
+    @UiNative.dialog(
+      ctx,
+      dialog_content,
+      open=m.dialog_open_sig,
+      on_close=fn(_) { (m.dispatch_ref.val)(GallerySetDialogOpen(false)) },
+      testid="gallery-dialog",
+      key="ws-dialog",
+    ),
+  )
 
   if !m.toast_text.is_empty() {
     workspace_children.push(
@@ -383,14 +382,12 @@ fn render_workspace(
         key="ws-toast",
         class="absolute bottom-5 right-5 z-40 max-w-[420px]",
         [
-          @UiNative.with_testid(
-            @UiKit.toast(
-              title=m.toast_title,
-              body=m.toast_text,
-              design=preview_ds,
-              on_dismiss=ClearToast,
-            ),
-            "studio-toast",
+          @UiNative.toast(
+            ctx,
+            title=m.toast_title,
+            body=m.toast_text,
+            on_dismiss=fn() { (m.dispatch_ref.val)(ClearToast) },
+            testid="studio-toast",
           ),
         ],
       ),
