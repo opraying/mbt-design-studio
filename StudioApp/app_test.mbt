@@ -453,8 +453,10 @@ test "audit_layout_tree reports zero real overflows across Scales, Gallery, and 
 
   // Scales default + swatch inspector open
   assert_eq(non_intentional_layout_issues(sess.audit_layout_tree()).length(), 0)
+  @UiNativeTesting.assert_layout_cache_parity(sess)
   host.click(host.node_by_testid("swatch-Accent-500").unwrap())
   assert_eq(non_intentional_layout_issues(sess.audit_layout_tree()).length(), 0)
+  @UiNativeTesting.assert_layout_cache_parity(sess)
   root.send(ClearSwatchInspector)
 
   // Gallery
@@ -465,6 +467,7 @@ test "audit_layout_tree reports zero real overflows across Scales, Gallery, and 
       "Gallery layout issues at 1280x820: \{gal_issues[0].kind} tid='\{gal_issues[0].testid}' detail='\{gal_issues[0].detail}'",
     )
   }
+  @UiNativeTesting.assert_layout_cache_parity(sess)
 
   // Showcase Agent & Dashboard
   root.send(SetTab(Showcase))
@@ -476,6 +479,7 @@ test "audit_layout_tree reports zero real overflows across Scales, Gallery, and 
     }
     fail(msg)
   }
+  @UiNativeTesting.assert_layout_cache_parity(sess)
   root.send(ShowcaseSetScreen("dashboard"))
   let dash_issues = non_intentional_layout_issues(sess.audit_layout_tree())
   if !dash_issues.is_empty() {
@@ -485,6 +489,11 @@ test "audit_layout_tree reports zero real overflows across Scales, Gallery, and 
     }
     fail(msg)
   }
+  @UiNativeTesting.assert_layout_cache_parity(sess)
+
+  // Incremental relayout after viewport resize stays bit-exact with fresh Taffy solve
+  hub.set_dimensions({ width: 1024.0, height: 768.0, scale: 2.0, })
+  @UiNativeTesting.assert_layout_cache_parity(sess)
 
   root.dispose()
 }

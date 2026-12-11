@@ -3,7 +3,7 @@
 
 name = "opraying/design-studio"
 
-version = "0.3.3"
+version = "0.3.4"
 
 repository = "https://github.com/opraying/mbt-design-studio"
 
@@ -31,14 +31,14 @@ description = "Cross-platform Design System Studio (OKLCH/WCAG/APCA color solver
 
 import {
   "opraying/colors@0.4.2",
-  "opraying/taffy@0.3.11",
+  "opraying/taffy@0.3.13",
   "opraying/tailwind@0.5.11",
   "opraying/fabric@0.5.21",
   "opraying/reconciler@0.1.5",
   "opraying/ui@0.5.8",
-  "opraying/ui-kit@0.7.14",
-  "opraying/ui-host@0.1.26",
-  "opraying/ui-native@0.14.1",
+  "opraying/ui-kit@0.7.15",
+  "opraying/ui-host@0.1.30",
+  "opraying/ui-native@0.14.2",
   "opraying/js@0.2.2",
   "opraying/objc2@0.9.6",
 }
