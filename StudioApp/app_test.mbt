@@ -374,11 +374,11 @@ test "UiCanvas HDB1 vector charts render non-zero RGBA pixels across Scales, Gal
   )
   let cache = @StudioApp.CanvasSyncCache::new()
   let root = @UiNativeReconciler.mount_root_host(
-    @UiNativeReconciler.to_host_ops(host.host_ops()),
+    host.host_ops(),
     comp,
     (),
     device=hub,
-    setup_session=fn(sess) { host.register_canvas_view(sess) },
+    setup_session=fn(sess) { @UiNativeTesting.register_canvas_view(host, sess) },
   )
   let sess = root.session()
   @StudioApp.sync_studio_canvases(sess, root.model(), cache)
@@ -435,11 +435,11 @@ test "audit_layout_tree reports zero real overflows across Scales, Gallery, and 
     scale=2.0,
   )
   let root = @UiNativeReconciler.mount_root_host(
-    @UiNativeReconciler.to_host_ops(host.host_ops()),
+    host.host_ops(),
     comp,
     (),
     device=hub,
-    setup_session=fn(sess) { host.register_canvas_view(sess) },
+    setup_session=fn(sess) { @UiNativeTesting.register_canvas_view(host, sess) },
   )
   let sess = root.session()
 

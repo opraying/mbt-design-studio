@@ -5,7 +5,7 @@ import {
   "moonbitlang/core/debug",
   "opraying/design-studio/StudioCore",
   "opraying/ui-host/UiHost",
-  "opraying/ui-native/UiNative",
+  "opraying/ui-host/UiHostCore",
   "opraying/ui/Ui",
 }
 
@@ -30,9 +30,9 @@ pub fn build_sidebar_spring_batch(Double, Double, Double, Double, Double, (Doubl
 
 pub fn set_studio_clock(() -> Double) -> Unit
 
-pub fn studio_app(@UiNative.DeviceHub) -> @Ui.UiComp[Unit, StudioModel, StudioMsg, @Ui.NoEnv]
+pub fn studio_app(@UiHostCore.HostDeviceHub) -> @Ui.UiComp[Unit, StudioModel, StudioMsg, @Ui.NoEnv]
 
-pub fn studio_app_with(@UiNative.DeviceHub, preset_id? : String, tab? : StudioTab, showcase_screen? : String) -> @Ui.UiComp[Unit, StudioModel, StudioMsg, @Ui.NoEnv]
+pub fn studio_app_with(@UiHostCore.HostDeviceHub, preset_id? : String, tab? : StudioTab, showcase_screen? : String) -> @Ui.UiComp[Unit, StudioModel, StudioMsg, @Ui.NoEnv]
 
 pub fn[Node] sync_studio_canvases(@UiHost.UiHostSession[Node], StudioModel, CanvasSyncCache) -> Unit
 

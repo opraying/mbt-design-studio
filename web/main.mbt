@@ -29,7 +29,7 @@ fn main {
     @StudioApp.studio_app(hub),
     (),
     device_hub=hub,
-    setup_session=fn(surf, sess) { surf.register_canvas_view(sess) },
+    setup_session=fn(surf, sess) { @UiNativeDom.register_canvas_view(surf, sess) },
   )
   let canvas_cache = @StudioApp.CanvasSyncCache::new()
   @StudioApp.sync_studio_canvases(root.session(), root.model(), canvas_cache)

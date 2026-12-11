@@ -754,7 +754,7 @@ fn main {
     @StudioApp.studio_app_with(hub, preset_id~, tab~, showcase_screen~),
     (),
     device_hub=hub,
-    setup_session=fn(surf, sess) { surf.register_canvas_view(sess) },
+    setup_session=fn(surf, sess) { @UiAppKit.register_canvas_view(surf, sess) },
   )
   let canvas_cache = @StudioApp.CanvasSyncCache::new()
   @StudioApp.sync_studio_canvases(root.session(), root.model(), canvas_cache)
