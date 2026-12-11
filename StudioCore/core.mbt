@@ -184,8 +184,18 @@ pub fn contrast_text_hex(bg : @Colors.Color) -> String {
   let white = @Colors.Color::rgb(r=255, g=255, b=255)
   let ink = @Colors.Color::rgb(r=16, g=16, b=20)
   let b = bg.to_rgba()
-  if @ColorsDesign.contrast_apca(text=white.to_rgba(), bg=b).abs() >=
-    @ColorsDesign.contrast_apca(text=ink.to_rgba(), bg=b).abs() {
+  let wr = white.to_rgba()
+  let ir = ink.to_rgba()
+  let wcag_w = @ColorsDesign.wcag_contrast(wr, b)
+  let wcag_i = @ColorsDesign.wcag_contrast(ir, b)
+  if wcag_w < 3.0 && wcag_i >= 4.5 {
+    return ink.to_hex().to_lower()
+  }
+  if wcag_i < 3.0 && wcag_w >= 4.5 {
+    return white.to_hex().to_lower()
+  }
+  if @ColorsDesign.contrast_apca(text=wr, bg=b).abs() >=
+    @ColorsDesign.contrast_apca(text=ir, bg=b).abs() {
     white.to_hex().to_lower()
   } else {
     ink.to_hex().to_lower()

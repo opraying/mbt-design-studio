@@ -38,7 +38,7 @@ import {
   "opraying/reactive@0.1.5",
   "opraying/ui@0.5.8",
   "opraying/ui-kit@0.7.21",
-  "opraying/ui-host@0.1.32",
+  "opraying/ui-host@0.1.34",
   "opraying/ui-native@0.14.4",
   "opraying/devtools@0.2.1",
   "opraying/js@0.2.2",

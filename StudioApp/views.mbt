@@ -80,6 +80,7 @@ fn render_kpi_strip_from(
   sheet_rules : Int32,
   sheet_bytes : Int32,
   sheet_ms : Double,
+  narrow~ : Bool = false,
 ) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
   let pass = snap.audit_passed == snap.audit_total
   let caption_class = "text-[11px] text-muted-foreground font-medium"
@@ -88,7 +89,12 @@ fn render_kpi_strip_from(
     @TailwindTokens.ContrastTarget::Standard => "AA"
     @TailwindTokens.ContrastTarget::High => "AAA"
   }
-  @UiNative.box(key="ws-kpi", class="grid grid-cols-4 gap-3", [
+  let grid_cls = if narrow {
+    "grid grid-cols-2 gap-3"
+  } else {
+    "grid grid-cols-4 gap-3"
+  }
+  @UiNative.box(key="ws-kpi", class=grid_cls, [
     kpi_card(
       [
         @UiNative.label("WCAG Audit · ", class=caption_class),
@@ -312,6 +318,7 @@ fn render_workspace(
         sheet_rules: m.sheet_rules,
         sheet_bytes: m.sheet_bytes,
         sheet_ms: m.sheet_ms,
+        narrow: m.viewport_w < 900.0,
       },
       on_emit=forward_msg,
       key="ws-kpi",
@@ -319,8 +326,9 @@ fn render_workspace(
     body,
   ]
 
+  let ws_pad = if m.viewport_w < 900.0 { "p-4" } else { "p-8" }
   let workspace_scroll = @UiNative.scroll(
-    class="flex flex-col flex-1 min-w-0 h-full p-8 gap-6 max-w-[1440px] w-full mx-auto",
+    class="flex flex-col flex-1 min-w-0 h-full \{ws_pad} gap-6 max-w-[1440px] w-full mx-auto",
     key="ws-scroll",
     testid="workspace-scroll",
     children,

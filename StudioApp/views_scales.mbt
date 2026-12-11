@@ -439,10 +439,7 @@ fn[PProps] render_swatch_inspector(
             trip.0,
             class="text-[10px] font-semibold text-[\{on_c}]",
           ),
-          @UiNative.label(
-            trip.1,
-            class="text-[10px] font-mono text-[\{on_c}] opacity-85",
-          ),
+          @UiNative.label(trip.1, class="text-[10px] font-mono text-[\{on_c}]"),
         ],
       ),
     )
@@ -1271,8 +1268,11 @@ fn[PProps] render_export_section(
 /// (`max-w-[1440px] p-8`) → section (`p-5` + border) → `grid-cols-1
 /// xl:grid-cols-2 gap-4` → card (`p-4` + border).
 fn scales_chart_width_for(viewport_w : Double) -> Double {
-  let ws = (viewport_w - 348.0).min(1440.0)
-  let inner = ws - 64.0 - 42.0
+  let narrow = viewport_w < 900.0
+  let sb = if narrow { 280.0 } else { 348.0 }
+  let pad = if narrow { 32.0 } else { 64.0 }
+  let ws = (viewport_w - sb).min(1440.0)
+  let inner = ws - pad - 42.0
   let col = if viewport_w >= 1280.0 { (inner - 16.0) / 2.0 } else { inner }
   (col - 34.0).max(120.0)
 }
@@ -1388,6 +1388,7 @@ fn render_scales_sec2_head() -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
 ///|
 fn render_scales_hue_header(
   snap : @StudioCore.StudioSnapshot,
+  narrow~ : Bool = false,
 ) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
   let step_targets = [
     "1.06", "1.18", "1.48", "2.1", "3.05", "4.55", "6", "7.1", "9.6", "13",
@@ -1395,7 +1396,8 @@ fn render_scales_hue_header(
   let head_cells : Array[@Ui.ViewNode[StudioMsg, @Ui.NoEnv]] = []
   if snap.hues.length() > 0 {
     let first = snap.hues[0].accessible
-    for i in 0..<first.length() {
+    let count = if narrow && first.length() > 5 { 5 } else { first.length() }
+    for i in 0..<count {
       let target = if i < step_targets.length() { step_targets[i] } else { "" }
       head_cells.push(
         @UiNative.box(
@@ -1408,12 +1410,13 @@ fn render_scales_hue_header(
       )
     }
   }
+  let cols_cls = if narrow { "grid-cols-5" } else { "grid-cols-10" }
   @UiNative.box(
     key="hue-row-header",
     class="flex flex-row items-center gap-1.5 text-[10px] text-muted-foreground font-mono",
     [
       @UiNative.box(class="w-[84px] shrink-0", []),
-      @UiNative.box(class="flex-1 grid grid-cols-10 gap-1.5", head_cells),
+      @UiNative.box(class="flex-1 grid \{cols_cls} gap-1.5", head_cells),
     ],
   )
 }
@@ -1422,6 +1425,7 @@ fn render_scales_hue_header(
 fn render_scales_hue_row(
   h : @StudioCore.HueRamp,
   selected_step : String?,
+  narrow~ : Bool = false,
 ) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
   let chips : Array[@Ui.ViewNode[StudioMsg, @Ui.NoEnv]] = []
   for sw in h.accessible {
@@ -1443,19 +1447,17 @@ fn render_scales_hue_row(
               @UiNative.label(sc_fixed(sw.wcag, 1), class="text-current"),
             ],
           ),
-          @UiNative.box(
-            class="text-[9.5px] font-mono leading-tight opacity-90",
-            [
-              @UiNative.label(sw.hex.to_upper(), class="text-current"),
-              @UiNative.paragraph(
-                "L* \{sw.lab_l.round().to_int()} · Lc \{sw.apca.abs().round().to_int()}",
-              ),
-            ],
-          ),
+          @UiNative.box(class="text-[9.5px] font-mono leading-tight", [
+            @UiNative.label(sw.hex.to_upper(), class="text-current"),
+            @UiNative.paragraph(
+              "L* \{sw.lab_l.round().to_int()} · Lc \{sw.apca.abs().round().to_int()}",
+            ),
+          ]),
         ],
       ),
     )
   }
+  let cols_cls = if narrow { "grid-cols-5" } else { "grid-cols-10" }
   @UiNative.box(
     key="hue-row-\{h.name}",
     class="flex flex-row items-stretch gap-1.5",
@@ -1470,7 +1472,7 @@ fn render_scales_hue_row(
           ),
         ],
       ),
-      @UiNative.box(class="flex-1 grid grid-cols-10 gap-1.5", chips),
+      @UiNative.box(class="flex-1 grid \{cols_cls} gap-1.5", chips),
     ],
   )
 }
@@ -1481,10 +1483,11 @@ fn render_scales_tab(
   m : StudioModel,
 ) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
   let snap = m.snapshot
+  let narrow = m.viewport_w < 900.0
   let grid_rows : Array[@Ui.ViewNode[StudioMsg, @Ui.NoEnv]] = [
     ctx.child_on(
       scales_hue_header_comp,
-      { snapshot: snap, },
+      { snapshot: snap, narrow, },
       on_emit=forward_msg,
       key="hue-row-header",
     ),
@@ -1497,7 +1500,7 @@ fn render_scales_tab(
     grid_rows.push(
       ctx.child_on(
         scales_hue_row_comp,
-        { hue: h, selected_step, },
+        { hue: h, selected_step, narrow, },
         on_emit=forward_msg,
         key="hue-row-\{h.name}",
       ),

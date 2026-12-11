@@ -99,9 +99,25 @@ fn sc_diff_stat(
   plus : String,
   minus : String,
 ) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
-  @UiNative.box(class="flex flex-row items-baseline gap-[7px] shrink-0", [
-    @UiNative.label(plus, class="font-mono text-xs text-success"),
-    @UiNative.label(minus, class="font-mono text-xs text-destructive"),
+  @UiNative.box(class="flex flex-row items-center gap-1.5 shrink-0", [
+    @UiNative.box(
+      class="px-1.5 py-0.5 rounded bg-success-soft border border-success",
+      [
+        @UiNative.label(
+          plus,
+          class="font-mono text-[11px] font-semibold text-foreground",
+        ),
+      ],
+    ),
+    @UiNative.box(
+      class="px-1.5 py-0.5 rounded bg-destructive-soft border border-destructive",
+      [
+        @UiNative.label(
+          minus,
+          class="font-mono text-[11px] font-semibold text-foreground",
+        ),
+      ],
+    ),
   ])
 }
 
@@ -304,7 +320,7 @@ fn render_agent_workbench(
       class="w-full flex flex-row items-center justify-between gap-3 h-10 px-3.5 bg-panel",
       [
         @UiNative.box(class="flex flex-row items-center gap-2.5 min-w-0", [
-          @UiNative.label("✓", class="text-sm text-success font-bold"),
+          sc_plan_done_mark(),
           @UiNative.label(
             "moon test --target native",
             class="font-mono text-xs text-foreground truncate",

@@ -1613,8 +1613,9 @@ fn render_sidebar(
   ]
   // `pt-12` (Web: `p-4`): 32pt of native-only clearance for the traffic lights
   // of the full-size-content window; the rest of the rail keeps the Web padding.
+  let sb_w = if m.viewport_w < 900.0 { "w-[280px]" } else { "w-[348px]" }
   @UiNative.scroll(
-    class="w-[348px] shrink-0 h-full bg-sidebar text-sidebar-foreground border-r border-border p-4 pt-12 flex flex-col gap-3",
+    class="\{sb_w} shrink-0 h-full bg-sidebar text-sidebar-foreground border-r border-border p-4 pt-12 flex flex-col gap-3",
     key="studio-sidebar",
     testid="inspector-sidebar",
     rail,

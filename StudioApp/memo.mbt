@@ -70,7 +70,8 @@ fn sidebar_props_eq(a : SidebarProps, b : SidebarProps) -> Bool {
   ma.compute_ms == mb.compute_ms &&
   ma.sheet_rules == mb.sheet_rules &&
   ma.sheet_bytes == mb.sheet_bytes &&
-  ma.sheet_ms == mb.sheet_ms
+  ma.sheet_ms == mb.sheet_ms &&
+  (ma.viewport_w < 900.0) == (mb.viewport_w < 900.0)
 }
 
 ///|
@@ -143,6 +144,7 @@ priv struct KpiStripProps {
   sheet_rules : Int32
   sheet_bytes : Int32
   sheet_ms : Double
+  narrow : Bool
 }
 
 ///|
@@ -152,7 +154,8 @@ fn kpi_strip_props_eq(a : KpiStripProps, b : KpiStripProps) -> Bool {
   a.enforce_wcag == b.enforce_wcag &&
   a.sheet_rules == b.sheet_rules &&
   a.sheet_bytes == b.sheet_bytes &&
-  a.sheet_ms == b.sheet_ms
+  a.sheet_ms == b.sheet_ms &&
+  a.narrow == b.narrow
 }
 
 ///|
@@ -170,6 +173,7 @@ let kpi_strip_comp : @Ui.UiEmitComp[
     p.sheet_rules,
     p.sheet_bytes,
     p.sheet_ms,
+    narrow=p.narrow,
   )
 })
 
@@ -216,6 +220,7 @@ let scales_sec2_head_comp : @Ui.UiEmitComp[
 ///|
 priv struct ScalesHueHeaderProps {
   snapshot : @StudioCore.StudioSnapshot
+  narrow : Bool
 }
 
 ///|
@@ -227,14 +232,15 @@ let scales_hue_header_comp : @Ui.UiEmitComp[
   @Ui.NoEnv,
 ] = memo_section(
   "ScalesHueHeader",
-  fn(a, b) { physical_equal(a.snapshot, b.snapshot) },
-  fn(_ctx, p) { render_scales_hue_header(p.snapshot) },
+  fn(a, b) { physical_equal(a.snapshot, b.snapshot) && a.narrow == b.narrow },
+  fn(_ctx, p) { render_scales_hue_header(p.snapshot, narrow=p.narrow) },
 )
 
 ///|
 priv struct ScalesHueRowProps {
   hue : @StudioCore.HueRamp
   selected_step : String?
+  narrow : Bool
 }
 
 ///|
@@ -247,9 +253,11 @@ let scales_hue_row_comp : @Ui.UiEmitComp[
 ] = memo_section(
   "ScalesHueRow",
   fn(a, b) {
-    physical_equal(a.hue, b.hue) && a.selected_step == b.selected_step
+    physical_equal(a.hue, b.hue) &&
+    a.selected_step == b.selected_step &&
+    a.narrow == b.narrow
   },
-  fn(_ctx, p) { render_scales_hue_row(p.hue, p.selected_step) },
+  fn(_ctx, p) { render_scales_hue_row(p.hue, p.selected_step, narrow=p.narrow) },
 )
 
 ///|
@@ -397,6 +405,7 @@ let scales_tab_comp : @Ui.UiEmitComp[
 priv struct GalSnapProps {
   snapshot : @StudioCore.StudioSnapshot
   dispatch_ref : Ref[(StudioMsg) -> Unit]
+  narrow : Bool
 }
 
 ///|
@@ -416,7 +425,8 @@ let gal_hero_comp : @Ui.UiEmitComp[
   fn(a, b) {
     physical_equal(a.model.snapshot, b.model.snapshot) &&
     physical_equal(a.model.config, b.model.config) &&
-    a.model.active_preset_id == b.model.active_preset_id
+    a.model.active_preset_id == b.model.active_preset_id &&
+    (a.model.viewport_w < 900.0) == (b.model.viewport_w < 900.0)
   },
   fn(ctx, p) { gal_hero(ctx, p.model, p.model.snapshot.design) },
 )
@@ -603,7 +613,8 @@ let gal_elevation_comp : @Ui.UiEmitComp[
   "GalElevation",
   fn(a, b) {
     physical_equal(a.model.snapshot, b.model.snapshot) &&
-    physical_equal(a.model.config, b.model.config)
+    physical_equal(a.model.config, b.model.config) &&
+    (a.model.viewport_w < 900.0) == (b.model.viewport_w < 900.0)
   },
   fn(_ctx, p) { gal_elevation(p.model, p.model.snapshot.design) },
 )
@@ -619,7 +630,8 @@ let gal_shape_comp : @Ui.UiEmitComp[
   "GalShape",
   fn(a, b) {
     physical_equal(a.model.snapshot, b.model.snapshot) &&
-    physical_equal(a.model.config, b.model.config)
+    physical_equal(a.model.config, b.model.config) &&
+    (a.model.viewport_w < 900.0) == (b.model.viewport_w < 900.0)
   },
   fn(_ctx, p) { gal_shape(p.model, p.model.snapshot.design) },
 )
@@ -654,7 +666,8 @@ let gal_navigation_comp : @Ui.UiEmitComp[
   fn(a, b) {
     a.model.gallery_demo_tab == b.model.gallery_demo_tab &&
     a.model.gallery_accordion_open == b.model.gallery_accordion_open &&
-    a.model.gallery_page == b.model.gallery_page
+    a.model.gallery_page == b.model.gallery_page &&
+    (a.model.viewport_w < 900.0) == (b.model.viewport_w < 900.0)
   },
   fn(_ctx, p) { gal_navigation(p.model) },
 )
@@ -693,8 +706,8 @@ let gal_cards_comp : @Ui.UiEmitComp[
   @Ui.NoEnv,
 ] = memo_section(
   "GalCards",
-  fn(a, b) { physical_equal(a.snapshot, b.snapshot) },
-  fn(ctx, p) { gal_cards(ctx, p.dispatch_ref) },
+  fn(a, b) { physical_equal(a.snapshot, b.snapshot) && a.narrow == b.narrow },
+  fn(ctx, p) { gal_cards(ctx, p.dispatch_ref, narrow=p.narrow) },
 )
 
 ///|
@@ -717,7 +730,8 @@ let gal_table_comp : @Ui.UiEmitComp[
     physical_equal(
       a.model.gallery_selected_invoices,
       b.model.gallery_selected_invoices,
-    )
+    ) &&
+    (a.model.viewport_w < 900.0) == (b.model.viewport_w < 900.0)
   },
   fn(ctx, p) { gal_table(ctx, p.model) },
 )
@@ -751,7 +765,8 @@ fn gallery_tab_props_eq(a : GalleryTabProps, b : GalleryTabProps) -> Bool {
   ma.gallery_page == mb.gallery_page &&
   physical_equal(ma.gallery_dismissed_alerts, mb.gallery_dismissed_alerts) &&
   ma.gallery_table_filter == mb.gallery_table_filter &&
-  physical_equal(ma.gallery_selected_invoices, mb.gallery_selected_invoices)
+  physical_equal(ma.gallery_selected_invoices, mb.gallery_selected_invoices) &&
+  (ma.viewport_w < 900.0) == (mb.viewport_w < 900.0)
 }
 
 ///|

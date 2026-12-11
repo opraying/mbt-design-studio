@@ -341,7 +341,7 @@ fn[PProps] gal_hero(
           ),
           gal_t(
             hex.to_upper(),
-            "text-[10px] font-mono opacity-80 truncate leading-tight text-[\{on_hex}]",
+            "text-[10px] font-mono truncate leading-tight text-[\{on_hex}]",
           ),
         ],
       ),
@@ -450,7 +450,14 @@ fn[PProps] gal_hero(
               gal_t(mode, "text-xs font-mono text-muted-foreground"),
             ],
           ),
-          @UiNative.box(class="grid grid-cols-4 sm:grid-cols-6 gap-2", slots),
+          @UiNative.box(
+            class=if m.viewport_w < 900.0 {
+              "grid grid-cols-3 gap-2"
+            } else {
+              "grid grid-cols-4 sm:grid-cols-6 gap-2"
+            },
+            slots,
+          ),
         ]),
         @UiNative.box(class="flex flex-col gap-2", [
           @UiNative.box(
@@ -460,7 +467,14 @@ fn[PProps] gal_hero(
               gal_t("seed → fill + on-color", "text-xs text-muted-foreground"),
             ],
           ),
-          @UiNative.box(class="grid grid-cols-1 sm:grid-cols-5 gap-2", fills),
+          @UiNative.box(
+            class=if m.viewport_w < 900.0 {
+              "grid grid-cols-2 gap-2"
+            } else {
+              "grid grid-cols-1 sm:grid-cols-5 gap-2"
+            },
+            fills,
+          ),
         ]),
       ]),
     ],
@@ -550,7 +564,7 @@ fn[PProps] gal_buttons(
           tone="info",
           on_press=GalleryShowToast("Details", "Inspecting token details"),
         ),
-        gal_btn(ctx, dispatch_ref, "Disabled", disabled=true),
+        gal_btn(ctx, dispatch_ref, "Disabled", tone="outline", disabled=true),
         gal_btn(
           ctx,
           dispatch_ref,
@@ -783,8 +797,13 @@ fn gal_forms_inputs(
           ),
           "Email",
         ),
-        gal_p(
-          "Enter a complete address, e.g. design@opraying.dev", "text-xs text-destructive font-normal",
+        @UiNative.box(
+          class="self-start px-2 py-0.5 rounded bg-destructive-soft border border-destructive",
+          [
+            gal_p(
+              "Enter a complete address, e.g. design@opraying.dev", "text-xs text-foreground font-medium",
+            ),
+          ],
         ),
       ]),
       @UiNative.box(class="flex flex-col gap-1.5", testid="gal-apikey-cell", [
@@ -1150,7 +1169,11 @@ fn gal_elevation(
       [gal_chip("strength ×" + gal_fixed(m.config.shape.shadow_strength, 1))],
     ),
     @UiNative.box(
-      class="p-6 rounded-(--radius-panel) bg-panel border border-border-soft grid grid-cols-2 sm:grid-cols-4 gap-5",
+      class=if m.viewport_w < 900.0 {
+        "p-4 rounded-(--radius-panel) bg-panel border border-border-soft grid grid-cols-2 gap-4"
+      } else {
+        "p-6 rounded-(--radius-panel) bg-panel border border-border-soft grid grid-cols-2 sm:grid-cols-4 gap-5"
+      },
       [
         tile(
           "2xs", "hairline", "shadow-2xs hover:shadow-xs hover:-translate-y-0.5",
@@ -1174,7 +1197,11 @@ fn gal_elevation(
     @UiNative.box(class="flex flex-col gap-3", [
       gal_t("Surface ladder (HOLT)", gal_caption_cls),
       @UiNative.box(
-        class="grid grid-cols-4 gap-0 rounded-(--radius-panel) border border-border overflow-hidden",
+        class=if m.viewport_w < 900.0 {
+          "grid grid-cols-2 gap-0 rounded-(--radius-panel) border border-border overflow-hidden"
+        } else {
+          "grid grid-cols-4 gap-0 rounded-(--radius-panel) border border-border overflow-hidden"
+        },
         [
           rung("canvas", "bg-canvas"),
           rung("surface", "bg-surface border-l border-border-soft"),
@@ -1265,33 +1292,47 @@ fn gal_shape(
         ),
       ],
     ),
-    @UiNative.box(class="grid grid-cols-4 sm:grid-cols-8 gap-3", radii),
-    @UiNative.box(class="grid grid-cols-3 gap-3", [
-      @UiNative.box(
-        class="h-16 bg-primary text-primary-foreground rounded-(--radius-control) flex flex-col items-center justify-center",
-        [
-          gal_t("control", "text-sm font-semibold text-primary-foreground"),
-          gal_t(
-            gal_radius_text(ds, "control"),
-            "text-xs font-mono opacity-90 text-primary-foreground",
-          ),
-        ],
-      ),
-      @UiNative.box(
-        class="h-16 bg-panel border border-border rounded-(--radius-panel) flex flex-col items-center justify-center",
-        [
-          gal_t("panel", "text-sm font-semibold"),
-          gal_t(gal_radius_text(ds, "panel"), mono_muted),
-        ],
-      ),
-      @UiNative.box(
-        class="h-16 bg-card [backdrop-filter:var(--surface-backdrop)] border border-border shadow-(--shadow-card) rounded-(--radius-card) flex flex-col items-center justify-center",
-        [
-          gal_t("card", "text-sm font-semibold"),
-          gal_t(gal_radius_text(ds, "card"), mono_muted),
-        ],
-      ),
-    ]),
+    @UiNative.box(
+      class=if m.viewport_w < 900.0 {
+        "grid grid-cols-4 gap-3"
+      } else {
+        "grid grid-cols-4 sm:grid-cols-8 gap-3"
+      },
+      radii,
+    ),
+    @UiNative.box(
+      class=if m.viewport_w < 900.0 {
+        "grid grid-cols-1 gap-3"
+      } else {
+        "grid grid-cols-3 gap-3"
+      },
+      [
+        @UiNative.box(
+          class="h-16 bg-primary text-primary-foreground rounded-(--radius-control) flex flex-col items-center justify-center",
+          [
+            gal_t("control", "text-sm font-semibold text-primary-foreground"),
+            gal_t(
+              gal_radius_text(ds, "control"),
+              "text-xs font-mono opacity-90 text-primary-foreground",
+            ),
+          ],
+        ),
+        @UiNative.box(
+          class="h-16 bg-panel border border-border rounded-(--radius-panel) flex flex-col items-center justify-center",
+          [
+            gal_t("panel", "text-sm font-semibold"),
+            gal_t(gal_radius_text(ds, "panel"), mono_muted),
+          ],
+        ),
+        @UiNative.box(
+          class="h-16 bg-card [backdrop-filter:var(--surface-backdrop)] border border-border shadow-(--shadow-card) rounded-(--radius-card) flex flex-col items-center justify-center",
+          [
+            gal_t("card", "text-sm font-semibold"),
+            gal_t(gal_radius_text(ds, "card"), mono_muted),
+          ],
+        ),
+      ],
+    ),
     @UiNative.box(class="grid grid-cols-1 sm:grid-cols-2 gap-5", [
       @UiNative.box(class="flex flex-col gap-3", [
         gal_t("Border widths", gal_caption_cls),
@@ -1811,7 +1852,11 @@ fn gal_navigation(m : StudioModel) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
     ]),
     @UiNative.box(class="flex flex-col", [
       @UiNative.box(
-        class="relative flex flex-row gap-6 border-b border-border",
+        class=if m.viewport_w < 900.0 {
+          "relative flex flex-row flex-wrap gap-3 border-b border-border"
+        } else {
+          "relative flex flex-row gap-6 border-b border-border"
+        },
         [
           @UiNative.box(class=line_tab, [
             gal_t("Threads", "text-sm font-medium text-foreground"),
@@ -2039,6 +2084,7 @@ fn[PProps] gal_overlays(
 fn[PProps] gal_cards(
   ctx : @Ui.ViewCtx[PProps],
   dispatch_ref : Ref[(StudioMsg) -> Unit],
+  narrow~ : Bool = false,
 ) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
   let card = "p-6 rounded-(--radius-card) bg-card [backdrop-filter:var(--surface-backdrop)] text-card-foreground border border-border shadow-(--shadow-card) hover:shadow-lg hover:-translate-y-1 flex flex-col min-w-0"
   let feature = fn(text : String) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
@@ -2061,7 +2107,12 @@ fn[PProps] gal_cards(
     )
   }
   // Web: <svg viewBox="0 0 240 64"> trend polyline + 12% area fill, rendered on `UiCanvas` (`HDB1`).
-  @UiNative.box(class="grid grid-cols-1 md:grid-cols-3 gap-6", [
+  let grid_cls = if narrow {
+    "grid grid-cols-1 gap-6"
+  } else {
+    "grid grid-cols-1 md:grid-cols-3 gap-6"
+  }
+  @UiNative.box(class=grid_cls, [
     @UiNative.box(class=card + " gap-4", [
       @UiNative.box(class="flex flex-row items-center justify-between gap-2", [
         gal_t("Team plan", "text-sm font-semibold"),
@@ -2187,7 +2238,12 @@ fn[PProps] gal_table(
     ("INV-2037", "INV-2045", "Lumen Health", "draft", "2026-11-03", 214500),
     ("INV-2036", "INV-2046", "Quill Studio", "paid", "2026-10-27", 56000),
   ]
-  let cols = "grid grid-cols-[32px_154fr_230fr_180fr_163fr_182fr]"
+  let narrow = m.viewport_w < 900.0
+  let cols = if narrow {
+    "grid grid-cols-[28px_1fr_1fr_auto]"
+  } else {
+    "grid grid-cols-[32px_154fr_230fr_180fr_163fr_182fr]"
+  }
   let q = m.gallery_table_filter.trim().to_lower()
   let visible : Array[(String, String, String, String, String, Int32)] = []
   let mut picked = 0
@@ -2208,7 +2264,11 @@ fn[PProps] gal_table(
       all = false
     }
   }
-  let th = "py-2.5 px-3 border-b border-border flex flex-row items-center"
+  let th = if narrow {
+    "py-2 px-2 border-b border-border flex flex-row items-center min-w-0"
+  } else {
+    "py-2.5 px-3 border-b border-border flex flex-row items-center"
+  }
   let head_btn = fn(
     label : String,
     on : Bool,
@@ -2227,18 +2287,21 @@ fn[PProps] gal_table(
       ),
     ])
   }
+  let hdr_cells : Array[@Ui.ViewNode[StudioMsg, @Ui.NoEnv]] = [
+    @UiNative.box(
+      class="py-2.5 pl-3 pr-0 border-b border-border w-8 flex flex-row items-center",
+      [gal_check_mark(all)],
+    ),
+    head_btn("Invoice", false, false),
+    head_btn("Customer", false, false),
+  ]
+  if !narrow {
+    hdr_cells.push(head_btn("Status", false, false))
+    hdr_cells.push(head_btn("Issued", true, false))
+  }
+  hdr_cells.push(head_btn("Amount", false, true))
   let rows : Array[@Ui.ViewNode[StudioMsg, @Ui.NoEnv]] = [
-    @UiNative.box(key="gal-inv-hdr", class=cols + " bg-panel", [
-      @UiNative.box(
-        class="py-2.5 pl-3 pr-0 border-b border-border w-8 flex flex-row items-center",
-        [gal_check_mark(all)],
-      ),
-      head_btn("Invoice", false, false),
-      head_btn("Customer", false, false),
-      head_btn("Status", false, false),
-      head_btn("Issued", true, false),
-      head_btn("Amount", false, true),
-    ]),
+    @UiNative.box(key="gal-inv-hdr", class=cols + " bg-panel", hdr_cells),
   ]
   for i = 0; i < visible.length(); i = i + 1 {
     let (id, key, customer, status, date, cents) = visible[i]
@@ -2255,30 +2318,43 @@ fn[PProps] gal_table(
       "border-b border-border-soft"
     }
     let bg = if on { "bg-accent" } else { "hover:bg-hover" }
-    let td = "py-3 px-3 flex flex-row items-center"
+    let td = if narrow {
+      "py-2.5 px-2 flex flex-row items-center min-w-0"
+    } else {
+      "py-3 px-3 flex flex-row items-center"
+    }
+    let row_cells : Array[@Ui.ViewNode[StudioMsg, @Ui.NoEnv]] = [
+      @UiNative.box(class="py-3 pl-3 pr-0 w-8 flex flex-row items-center", [
+        gal_check_mark(on),
+      ]),
+      @UiNative.box(class=td, [
+        gal_t(id, "text-sm font-mono font-medium whitespace-nowrap"),
+      ]),
+      @UiNative.box(class=td, [gal_t(customer, "text-sm truncate")]),
+    ]
+    if !narrow {
+      row_cells.push(
+        @UiNative.box(class=td, [gal_status(ctx, status_label, tone)]),
+      )
+      row_cells.push(
+        @UiNative.box(class=td, [gal_t(date, "text-sm text-muted-foreground")]),
+      )
+    }
+    row_cells.push(
+      @UiNative.box(class=td + " justify-end", [
+        gal_t(
+          gal_money(cents),
+          "text-sm font-mono font-medium text-right tabular-nums whitespace-nowrap",
+        ),
+      ]),
+    )
     rows.push(
       @UiNative.box(
         key="gal-inv-\{key}",
         class="\{cols} \{border} \{bg}",
         on_press=GalleryToggleInvoice(key),
         testid="invoice-row-\{key}",
-        [
-          @UiNative.box(class="py-3 pl-3 pr-0 w-8 flex flex-row items-center", [
-            gal_check_mark(on),
-          ]),
-          @UiNative.box(class=td, [
-            gal_t(id, "text-sm font-mono font-medium whitespace-nowrap"),
-          ]),
-          @UiNative.box(class=td, [gal_t(customer, "text-sm")]),
-          @UiNative.box(class=td, [gal_status(ctx, status_label, tone)]),
-          @UiNative.box(class=td, [gal_t(date, "text-sm text-muted-foreground")]),
-          @UiNative.box(class=td + " justify-end", [
-            gal_t(
-              gal_money(cents),
-              "text-sm font-mono font-medium text-right tabular-nums whitespace-nowrap",
-            ),
-          ]),
-        ],
+        row_cells,
       ),
     )
   }
@@ -2367,7 +2443,11 @@ fn render_gallery_tab(
         [
           ctx.child_on(
             gal_buttons_comp,
-            { snapshot: snap, dispatch_ref: m.dispatch_ref, },
+            {
+              snapshot: snap,
+              dispatch_ref: m.dispatch_ref,
+              narrow: m.viewport_w < 900.0,
+            },
             on_emit=forward_msg,
             key="gal-buttons",
           ),
@@ -2405,7 +2485,11 @@ fn render_gallery_tab(
       ),
       ctx.child_on(
         gal_motion_comp,
-        { snapshot: snap, dispatch_ref: m.dispatch_ref, },
+        {
+          snapshot: snap,
+          dispatch_ref: m.dispatch_ref,
+          narrow: m.viewport_w < 900.0,
+        },
         on_emit=forward_msg,
         key="gal-motion",
       ),
@@ -2429,7 +2513,11 @@ fn render_gallery_tab(
       ),
       ctx.child_on(
         gal_cards_comp,
-        { snapshot: snap, dispatch_ref: m.dispatch_ref, },
+        {
+          snapshot: snap,
+          dispatch_ref: m.dispatch_ref,
+          narrow: m.viewport_w < 900.0,
+        },
         on_emit=forward_msg,
         key="gal-cards",
       ),
