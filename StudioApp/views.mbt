@@ -4,6 +4,33 @@
 /// active tab content (`Scales` / `Gallery` / `Showcase`), and modal overlays.
 
 ///|
+/// Build a custom-styled `ui:row-button` toggle switch with explicit ARIA
+/// `role="switch"`, `aria-label`, and `aria-checked` so screen readers and
+/// automated craft audits can identify icon-less visual switches.
+fn aria_switch_box(
+  class~ : String,
+  on_press~ : StudioMsg,
+  aria_label~ : String,
+  checked~ : Bool,
+  testid? : String,
+  children : ArrayView[@Ui.ViewNode[StudioMsg, @Ui.NoEnv]],
+) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
+  let mut b = @Ui.ViewBuilder::make("ui:row-button")
+    .prop_str("chrome", @UiNative.encode_chrome_mode(Styled))
+    .prop_str("class", class)
+    .prop_str("__box_col", "1")
+    .attr("role", "switch")
+    .attr("aria-label", aria_label)
+    .attr("aria-checked", if checked { "true" } else { "false" })
+    .on_click(on_press)
+  match testid {
+    Some(tid) => b = b.prop_str("testid", tid)
+    None => ()
+  }
+  b.children(children)
+}
+
+///|
 fn tab_id_str(tab : StudioTab) -> String {
   match tab {
     Scales => "scales"

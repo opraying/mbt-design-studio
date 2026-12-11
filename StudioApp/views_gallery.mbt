@@ -256,13 +256,16 @@ fn gal_radio(
 fn gal_switch(
   checked : Bool,
   on_press : StudioMsg,
+  aria_label~ : String,
   testid? : String,
 ) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
   let track = if checked { "bg-primary" } else { "bg-raised" }
   let thumb = if checked { " translate-x-4" } else { "" }
-  @UiNative.box(
+  aria_switch_box(
     class="relative inline-flex flex-row items-center w-10 h-6 rounded-full border-0 p-0.5 \{track} shrink-0",
     on_press~,
+    aria_label~,
+    checked~,
     testid?,
     [@UiNative.box(class="w-5 h-5 rounded-full bg-card shadow-sm\{thumb}", [])],
   )
@@ -841,12 +844,17 @@ fn gal_forms_switches(
     gal_switch_row(
       "Reduce motion",
       "Swap springs for short fades.",
-      gal_switch(motion, GalleryToggleMotion),
+      gal_switch(motion, GalleryToggleMotion, aria_label="Reduce motion"),
     ),
     gal_switch_row(
       "Autosave drafts",
       "Keeps your work in this browser.",
-      gal_switch(autosave, GalleryToggleAutosave, testid="gallery-switch"),
+      gal_switch(
+        autosave,
+        GalleryToggleAutosave,
+        aria_label="Autosave drafts",
+        testid="gallery-switch",
+      ),
     ),
   ])
 }

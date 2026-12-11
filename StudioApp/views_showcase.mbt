@@ -1226,8 +1226,10 @@ fn render_showcase_tab(
                     "Window active",
                     class="text-xs text-muted-foreground",
                   ),
-                  @UiNative.box(
+                  aria_switch_box(
                     on_press=ShowcaseToggleWindowActive,
+                    aria_label="Window active",
+                    checked=active,
                     testid="showcase-window-active-switch",
                     class=if active {
                       "relative flex flex-row items-center w-9 h-5 rounded-full p-0.5 bg-primary shrink-0"
