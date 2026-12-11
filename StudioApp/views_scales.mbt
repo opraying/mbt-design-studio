@@ -345,7 +345,7 @@ fn render_ramp_chart(
   }
   let items : Array[@Ui.ViewNode[StudioMsg, @Ui.NoEnv]] = [
     @UiNative.with_class(
-      @UiNative.custom_view("canvas", key=canvas_id, testid=canvas_id),
+      @UiNative.canvas_view(key=canvas_id, testid=canvas_id),
       "absolute inset-0 w-full h-full",
     ),
   ]

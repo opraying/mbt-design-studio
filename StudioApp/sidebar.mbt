@@ -731,8 +731,7 @@ fn sb_spring_plot(
   let py_target = oy + (96.0 - 12.0 - 72.0 * (1.0 - lo) / (hi - lo)) * sc
   let nodes : Array[@Ui.ViewNode[StudioMsg, @Ui.NoEnv]] = [
     @UiNative.with_class(
-      @UiNative.custom_view(
-        "canvas",
+      @UiNative.canvas_view(
         key=SIDEBAR_SPRING_CANVAS_TESTID,
         testid=SIDEBAR_SPRING_CANVAS_TESTID,
       ),

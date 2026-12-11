@@ -1400,8 +1400,7 @@ fn gal_motion(
   let side = pct(pad, vw)
   let curve : Array[@Ui.ViewNode[StudioMsg, @Ui.NoEnv]] = [
     @UiNative.with_class(
-      @UiNative.custom_view(
-        "canvas",
+      @UiNative.canvas_view(
         key=GALLERY_SPRING_CANVAS_TESTID,
         testid=GALLERY_SPRING_CANVAS_TESTID,
       ),
@@ -2114,8 +2113,7 @@ fn gal_cards(
       @UiNative.box(class="w-full h-16 flex flex-row justify-center", [
         @UiNative.box(class="relative w-full max-w-[240px] h-16", [
           @UiNative.with_class(
-            @UiNative.custom_view(
-              "canvas",
+            @UiNative.canvas_view(
               key=GALLERY_SPARK_CANVAS_TESTID,
               testid=GALLERY_SPARK_CANVAS_TESTID,
             ),

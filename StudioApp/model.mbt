@@ -968,7 +968,13 @@ pub fn studio_app_with(
       }
     },
     subscriptions=fn(_m, _props) {
-      [@UiNative.dimensions_sub(hub, fn(d) { ViewportResized(d.width) }, key="viewport")]
+      [
+        @UiNative.dimensions_sub(
+          hub,
+          fn(d) { ViewportResized(d.width) },
+          key="viewport",
+        ),
+      ]
     },
     view=fn(ctx, m) {
       // Rail and shell share the "chrome" scope (theme colours, stock shape);

@@ -8,6 +8,7 @@ test "StudioApp mounts, switches presets/tabs/scales/gallery/showcase, saves/pin
     comp,
     (),
     device=hub,
+    setup_session=fn(sess) { @UiNativeTesting.register_canvas_view(host, sess) },
   )
 
   // Default preset is Material 3 ("material-tonal")
@@ -174,6 +175,7 @@ test "Motion sliders edit the selected spring; saved themes rename inline; live 
     comp,
     (),
     device=hub,
+    setup_session=fn(sess) { @UiNativeTesting.register_canvas_view(host, sess) },
   )
   // compute_snapshot is timed with the host clock.
   assert_eq(root.model().compute_ms, 2.5)
@@ -235,6 +237,9 @@ test "Signature Style pointer feedback: lift / press offsets and press scale rea
       comp,
       (),
       device=hub,
+      setup_session=fn(sess) {
+        @UiNativeTesting.register_canvas_view(host, sess)
+      },
     )
     let btn = host.node_by_testid("gallery-primary-btn").unwrap()
     let idle = host.visuals_of(btn).unwrap().view.transform
@@ -292,6 +297,9 @@ test "Ambient canvas, texture overlay and the solver's white-kept tag reach the 
       comp,
       (),
       device=hub,
+      setup_session=fn(sess) {
+        @UiNativeTesting.register_canvas_view(host, sess)
+      },
     )
     let canvas = host
       .visuals_of(host.node_by_testid("\{scope}-canvas").unwrap())
@@ -496,6 +504,7 @@ test "Keyed swatch click and memoized toggles avoid full subtree rebuilds while 
     comp,
     (),
     device=hub,
+    setup_session=fn(sess) { @UiNativeTesting.register_canvas_view(host, sess) },
   )
 
   // Swatch click in Scales must mount ONLY the inspector (~25 nodes), destroying 0 palette nodes
@@ -556,6 +565,7 @@ test "Unparked keep_alive tabs restyle accent and radius to match fresh mount" {
     @StudioApp.studio_app_with(hub, preset_id="cupertino-glass", tab=Scales),
     (),
     device=hub,
+    setup_session=fn(sess) { @UiNativeTesting.register_canvas_view(host, sess) },
   )
   root.send(SetTab(Gallery))
   let btn_before = host
@@ -598,6 +608,9 @@ test "Unparked keep_alive tabs restyle accent and radius to match fresh mount" {
     ),
     (),
     device=fresh_gal_hub,
+    setup_session=fn(sess) {
+      @UiNativeTesting.register_canvas_view(fresh_gal_host, sess)
+    },
   )
   fresh_gal_root.send(SetSeedHex("accent", "#e11d48"))
   fresh_gal_root.send(SetRadiusStyle("sharp"))
@@ -638,6 +651,9 @@ test "Unparked keep_alive tabs restyle accent and radius to match fresh mount" {
     ),
     (),
     device=fresh_sc_hub,
+    setup_session=fn(sess) {
+      @UiNativeTesting.register_canvas_view(fresh_sc_host, sess)
+    },
   )
   fresh_sc_root.send(SetRadiusStyle("sharp"))
   fresh_sc_root.send(SetSeedHex("accent", "#16a34a"))
