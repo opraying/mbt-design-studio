@@ -35,12 +35,18 @@ test "Design Studio 16-preset x Light/Dark x viewport full UX matrix audit" {
   let mut total_focus = 0
   let mut total_layout = 0
   let mut total_parity = 0
+  let steady_audit = @HostTesting.SizesSteadyAudit::new()
+  let mut steady_t_ms = 0.0
+  steady_t_ms += 16.6667
+  assert_eq(steady_audit.step(sess, steady_t_ms, input_active=true).length(), 0)
   for vp in viewports {
     let (vw, vh, vp_name) = vp
     host.set_viewport(vw, vh, scale=2.0)
     hub.set_dimensions({ width: vw, height: vh, scale: 2.0, })
     root.send(ViewportResized(vw))
     sess.relayout()
+    steady_t_ms += 16.6667
+    let _ = steady_audit.step(sess, steady_t_ms, input_active=true)
     for preset in presets {
       root.send(SelectPreset(preset.id))
       for is_dark in [false, true] {
@@ -58,6 +64,21 @@ test "Design Studio 16-preset x Light/Dark x viewport full UX matrix audit" {
           }
           host.focus(host.node_by_testid(focus_tid).unwrap(), true)
           let cell_label = "\{preset.id}/\{mode_name}/\{tab_name}@\{vp_name}"
+          // Deliberate transition frame (preset/dark-mode/tab change) captured under input_active=true;
+          // subsequent settled frames must hold steady layout boxes with zero exemptions.
+          steady_t_ms += 16.6667
+          let _ = steady_audit.step(sess, steady_t_ms, input_active=true)
+          for _settled_i = 0; _settled_i < 2; _settled_i = _settled_i + 1 {
+            ignore(sess.advance_frame_ms(16.6667))
+            sess.relayout()
+            steady_t_ms += 16.6667
+            let sf = steady_audit.step(sess, steady_t_ms, input_active=false)
+            if sf.length() > 0 {
+              fail(
+                "SizesSteadyAudit fault in \{cell_label} settled frame: \{sf[0]}",
+              )
+            }
+          }
           let rep = @HostTesting.light_audit(sess)
           let cf = @HostTesting.contrast_faults(sess, min_ratio=3.0)
           let uf = @HostTesting.unasked_frame_faults(sess)
@@ -116,6 +137,8 @@ test "Design Studio 16-preset x Light/Dark x viewport full UX matrix audit" {
   }
   @HostTesting.assert_quiet_at_rest(sess)
   @HostTesting.assert_layout_cache_parity(sess)
+  let total_steady = steady_audit.faults().length()
+  assert_eq(total_steady, 0)
   assert_eq(total_scroll, 0)
   assert_eq(total_unseen, 0)
   assert_eq(total_unnamed, 0)
@@ -125,7 +148,7 @@ test "Design Studio 16-preset x Light/Dark x viewport full UX matrix audit" {
   assert_eq(total_layout, 0)
   assert_eq(total_parity, 0)
   println(
-    "STUDIO_UX_MATRIX: presets=\{presets.length()} cells=\{cells} scroll=\{total_scroll} unseen=\{total_unseen} unnamed=\{total_unnamed} contrast=\{total_contrast} unasked=\{total_unasked} focus=\{total_focus} layout=\{total_layout} parity=\{total_parity}",
+    "STUDIO_UX_MATRIX: presets=\{presets.length()} cells=\{cells} scroll=\{total_scroll} unseen=\{total_unseen} unnamed=\{total_unnamed} contrast=\{total_contrast} unasked=\{total_unasked} focus=\{total_focus} layout=\{total_layout} parity=\{total_parity} steady_faults=\{total_steady}",
   )
   root.dispose()
 }

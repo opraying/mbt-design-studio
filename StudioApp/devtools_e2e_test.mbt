@@ -108,15 +108,205 @@ test "Design Studio headless UiHostDevtools E2E: InputTape, step_frame, audit, p
   let parity = agent.check_layout_parity()
   assert_eq(parity.length(), 0)
 
-  // Verify Diagnostics(ExportMetrics) JSON
+  // Extended craft audit + cross-frame SizesSteadyAudit
+  host.focus(host.node_by_testid("view-tab-showcase").unwrap(), true)
+  let ext_audit = agent.run_extended_audit(highlight_first=false)
+  assert_eq(ext_audit.light.scroll_faults.length(), 0)
+  assert_eq(ext_audit.light.unseen_press_faults.length(), 0)
+  assert_eq(ext_audit.light.unnamed_press_faults.length(), 0)
+  assert_eq(ext_audit.contrast_faults.length(), 0)
+  assert_eq(ext_audit.unasked_faults.length(), 0)
+  assert_eq(ext_audit.focus_visible_faults.length(), 0)
+
+  let _ = agent.check_sizes_steady(t_ms=100.0, input_active=true)
+  let _ = agent.step_frame(dt_ms=16.6667)
+  let steady_summary = agent.check_sizes_steady(
+    t_ms=116.6667,
+    input_active=false,
+  )
+  assert_eq(steady_summary.total_faults, 0)
+
+  // Verify secret redaction across @devtools helpers, Diagnostics, and WatchTrees
+  assert_true(@devtools.is_sensitive_key("token"))
+  assert_true(@devtools.is_sensitive_key("Authorization"))
+  assert_true(@devtools.is_sensitive_key("api_key"))
+  assert_false(@devtools.is_sensitive_key("studio.preset"))
+  assert_eq(
+    @devtools.redact_sensitive_value(
+      "token",
+      @Reactive.Redacted::new("raw_studio_helper_tok"),
+    ),
+    "[redacted]",
+  )
+  let scrubbed_pairs = @devtools.redact_sensitive_pairs([
+    ("token", "raw_pair_tok"),
+    ("password", "raw_pair_pw"),
+    ("studio.preset", "vaporwave-pixel"),
+  ])
+  assert_eq(scrubbed_pairs[0].1, "[redacted]")
+  assert_eq(scrubbed_pairs[1].1, "[redacted]")
+  assert_eq(scrubbed_pairs[2].1, "vaporwave-pixel")
+
+  // Verify Diagnostics snapshots (ExportMetrics, HostJournal, RuntimeConfiguration)
   let diag = agent.diagnostics()
+  diag.set_metric_entry("token", "raw_studio_metric_tok")
+  diag.record_journal_entry("password", "raw_studio_journal_pw")
+  diag.set_config_entry("api_key", "raw_studio_cfg_key")
+  diag.set_config_entry("studio.preset", "vaporwave-pixel")
+  let target_id = host.node_by_testid("view-tab-showcase").unwrap()
+  agent.set_node_attrs(target_id, [
+    ("token", "raw_studio_attr_tok"),
+    ("cookie", "sid=raw_studio_cookie"),
+    ("studio.tab", "showcase"),
+  ])
+  agent.sync_frame(2L)
+
   let metrics_json = @devtools.Diagnostics::snapshot(diag, ExportMetrics).unwrap()
+  assert_false(metrics_json.contains("raw_studio_metric_tok"))
+  assert_true(metrics_json.contains("[redacted]"))
   assert_true(metrics_json.contains("\"telemetry\":"))
   assert_true(metrics_json.contains("\"workMeter\":"))
   assert_true(metrics_json.contains("\"nodeCount\":"))
   assert_true(metrics_json.contains("\"unseenPress\":0"))
   assert_true(metrics_json.contains("\"unnamedPress\":0"))
   assert_true(metrics_json.contains("\"parityDiffs\":0"))
+
+  let journal_json = @devtools.Diagnostics::snapshot(diag, HostJournal).unwrap()
+  assert_false(journal_json.contains("raw_studio_journal_pw"))
+  assert_true(journal_json.contains("[redacted]"))
+
+  let config_json = @devtools.Diagnostics::snapshot(diag, RuntimeConfiguration).unwrap()
+  assert_false(config_json.contains("raw_studio_cfg_key"))
+  assert_true(config_json.contains("[redacted]"))
+  assert_true(config_json.contains("vaporwave-pixel"))
+
+  // Verify WatchTrees over RpcPipes scrubs node secret attrs
+  let panel_h = agent.pipes().open(@devtools.rpc_panel_endpoint).unwrap()
+  let watch_payload = @rpc.schema_binary_encode_layout(
+    @devtools.watch_trees_request(),
+    @rpc.SchemaBinaryValue::Rec([
+      (@devtools.native_fid("kind"), @rpc.SchemaBinaryValue::Str("layout")),
+    ]),
+  ).unwrap()
+  let watch_wire : @rpc.RpcWireMessage = @rpc.RpcWireMessage::Request({
+    id: String("wt-studio-1"),
+    tag: "WatchTrees",
+    payload: watch_payload,
+    headers: [],
+    is_notification: false,
+    trace_id: None,
+    span_id: None,
+    sampled: None,
+  })
+  assert_true(agent.pipes().send(panel_h, watch_wire.encode().unwrap()))
+  let watch_parser = @rpc.FrameParser::default()
+  let mut watch_saw_safe = false
+  let mut watch_saw_redacted = false
+  for _step = 0; _step < 16; _step = _step + 1 {
+    match agent.pipes().poll(panel_h, 0.0) {
+      Data(bytes) =>
+        for frame in watch_parser.feed(bytes).unwrap() {
+          match @rpc.RpcWireMessage::decode(frame).unwrap() {
+            @rpc.RpcWireMessage::Chunk(_, chunk_bytes) =>
+              match
+                @rpc.schema_binary_decode_layout(
+                  @devtools.trees_watch_trees_chunk(),
+                  chunk_bytes,
+                ) {
+                Ok(@rpc.SchemaBinaryValue::Arr(chunks)) =>
+                  for ch in chunks {
+                    match ch {
+                      @rpc.SchemaBinaryValue::Rec(cp) =>
+                        match
+                          @rpc.schema_binary_rec_get(
+                            cp,
+                            @devtools.native_fid("nodes"),
+                          ) {
+                          Some(@rpc.SchemaBinaryValue::Arr(nodes)) =>
+                            for node in nodes {
+                              match node {
+                                @rpc.SchemaBinaryValue::Rec(np) =>
+                                  match
+                                    @rpc.schema_binary_rec_get(
+                                      np,
+                                      @devtools.native_fid("attrs"),
+                                    ) {
+                                    Some(@rpc.SchemaBinaryValue::Arr(attrs)) =>
+                                      for a in attrs {
+                                        match a {
+                                          @rpc.SchemaBinaryValue::Rec(ap) => {
+                                            let k = match
+                                              @rpc.schema_binary_rec_get(
+                                                ap,
+                                                @devtools.native_fid("name"),
+                                              ) {
+                                              Some(
+                                                @rpc.SchemaBinaryValue::Variant(
+                                                  2,
+                                                  @rpc.SchemaBinaryValue::Str(s),
+                                                ),
+                                              )
+                                              | Some(
+                                                @rpc.SchemaBinaryValue::Str(s),
+                                              ) => s
+                                              _ => ""
+                                            }
+                                            let v = match
+                                              @rpc.schema_binary_rec_get(
+                                                ap,
+                                                @devtools.native_fid("value"),
+                                              ) {
+                                              Some(
+                                                @rpc.SchemaBinaryValue::Variant(
+                                                  2,
+                                                  @rpc.SchemaBinaryValue::Str(s),
+                                                ),
+                                              )
+                                              | Some(
+                                                @rpc.SchemaBinaryValue::Str(s),
+                                              ) => s
+                                              _ => ""
+                                            }
+                                            assert_false(
+                                              v.contains("raw_studio_attr_tok"),
+                                            )
+                                            assert_false(
+                                              v.contains("raw_studio_cookie"),
+                                            )
+                                            if (k == "token" || k == "cookie") &&
+                                              v == "[redacted]" {
+                                              watch_saw_redacted = true
+                                            }
+                                            if k == "studio.tab" &&
+                                              v == "showcase" {
+                                              watch_saw_safe = true
+                                            }
+                                          }
+                                          _ => ()
+                                        }
+                                      }
+                                    _ => ()
+                                  }
+                                _ => ()
+                              }
+                            }
+                          _ => ()
+                        }
+                      _ => ()
+                    }
+                  }
+                _ => ()
+              }
+            @rpc.RpcWireMessage::Exit(_, _) => break
+            _ => ()
+          }
+        }
+      Empty => break
+      Closed | Failed(_) => break
+    }
+  }
+  assert_true(watch_saw_redacted)
+  assert_true(watch_saw_safe)
 
   // Verify ProtocolStats via DevStats over RpcPipes
   let hub_h = agent.pipes().open(@devtools.rpc_hub_endpoint).unwrap()
@@ -172,7 +362,7 @@ test "Design Studio headless UiHostDevtools E2E: InputTape, step_frame, audit, p
 
   let tel = agent.telemetry()
   println(
-    "STUDIO_DEVTOOLS_TELEMETRY: nodes=\{tel.node_count} layout_passes=\{tel.layout_pass_count} work_segs=\{tel.work_segs} work_quiet=\{tel.work_quiet_frames} unseen_press=\{tel.unseen_press} unnamed_press=\{tel.unnamed_press} parity_diffs=\{tel.parity_diffs}",
+    "STUDIO_DEVTOOLS_TELEMETRY: nodes=\{tel.node_count} layout_passes=\{tel.layout_pass_count} work_segs=\{tel.work_segs} work_quiet=\{tel.work_quiet_frames} unseen_press=\{tel.unseen_press} unnamed_press=\{tel.unnamed_press} parity_diffs=\{tel.parity_diffs} ext_contrast=\{ext_audit.contrast_faults.length()} ext_unasked=\{ext_audit.unasked_faults.length()} ext_focus=\{ext_audit.focus_visible_faults.length()} steady_faults=\{steady_summary.total_faults} redacted_ok=\{watch_saw_redacted && watch_saw_safe}",
   )
 
   agent.detach()
