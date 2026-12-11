@@ -1,0 +1,352 @@
+///|
+/// macOS Native Loopback WebSocket DevTools E2E test on live `AppKitSurface` +
+/// real full `StudioApp`: wraps `AppKitSurface` in `AppKitServeFrameSource`,
+/// attaches `UiHostDevtools`, runs `run_audit`, `check_layout_parity`,
+/// `capture_film_step`, and verifies `Hello`, `WatchTrees`, `Capture` (real PNG
+/// frame bytes), and `Diagnostics(ExportMetrics)` over loopback `127.0.0.1` WS.
+
+///|
+priv struct AppKitServeFrameSource {
+  surface : @UiAppKit.AppKitSurface
+  mut seq : UInt64
+}
+
+///|
+fn AppKitServeFrameSource::new(
+  surface : @UiAppKit.AppKitSurface,
+) -> AppKitServeFrameSource {
+  { surface, seq: 0UL, }
+}
+
+///|
+impl @devtools.ServeFrameSource for AppKitServeFrameSource with fn present(self) {
+  self.seq = self.seq + 1UL
+  self.seq
+}
+
+///|
+impl @devtools.ServeFrameSource for AppKitServeFrameSource with fn capture(
+  self,
+  _target,
+  format,
+) {
+  let content = if self.surface.is_headless() {
+    self.surface.root_nsview()
+  } else {
+    match self.surface.window().content_view() {
+      Some(cv) => cv
+      None => self.surface.root_nsview()
+    }
+  }
+  content.layout_subtree_if_needed()
+  let bounds = content.bounds()
+  if bounds.size.width <= 0.0 || bounds.size.height <= 0.0 {
+    return Err("empty AppKit content bounds")
+  }
+  guard content.bitmap_image_rep_for_caching_display_in_rect(bounds)
+    is Some(rep) else {
+    return Err("bitmap_image_rep_for_caching_display_in_rect failed")
+  }
+  content.cache_display_in_rect(bounds, to_bitmap_image_rep=rep)
+  let seq = if self.seq == 0UL { 1UL } else { self.seq }
+  if format == "rgba" {
+    match rep.to_rgba_bytes() {
+      Some((px_w, px_h, rgba)) => {
+        let scale = if bounds.size.width > 0.0 {
+          px_w.to_double() / bounds.size.width
+        } else {
+          1.0
+        }
+        Ok({
+          seq,
+          width: px_w,
+          height: px_h,
+          scale,
+          format: "rgba",
+          bytes: rgba,
+        })
+      }
+      None => Err("to_rgba_bytes failed")
+    }
+  } else {
+    guard rep.representation_using_type(
+        @AppKit.NSBitmapImageFileType::png(),
+        properties=@Foundation.NSDictionary::new(),
+      )
+      is Some(png_data) else {
+      return Err("png representation failed")
+    }
+    let bytes = png_data.to_bytes()
+    let (px_w, px_h) = match rep.to_rgba_bytes() {
+      Some((w, h, _)) => (w, h)
+      None => (bounds.size.width.to_int(), bounds.size.height.to_int())
+    }
+    let scale = if bounds.size.width > 0.0 {
+      px_w.to_double() / bounds.size.width
+    } else {
+      1.0
+    }
+    Ok({ seq, width: px_w, height: px_h, scale, format: "png", bytes, })
+  }
+}
+
+///|
+fn[Node] studio_ws_call_until_exit(
+  server : @devtools.WsDevtoolsServer[Node],
+  client : @devtools.WsDevtoolsClient,
+  req_id : String,
+  tag : String,
+  payload : Bytes,
+) -> Result[Array[@rpc.RpcWireMessage], String] {
+  let wire : @rpc.RpcWireMessage = @rpc.RpcWireMessage::Request({
+    id: String(req_id),
+    tag,
+    payload,
+    headers: [],
+    is_notification: false,
+    trace_id: None,
+    span_id: None,
+    sampled: None,
+  })
+  let frame = match wire.encode() {
+    Err(e) => return Err("encode \{tag}: \{e}")
+    Ok(b) => b
+  }
+  match client.send_wire_frame(frame) {
+    Err(e) => return Err("send \{tag}: \{e}")
+    Ok(_) => ()
+  }
+  let replies : Array[@rpc.RpcWireMessage] = []
+  let mut spins = 0
+  while spins < 2000 {
+    spins = spins + 1
+    let _ = server.poll()
+    let raw = match client.poll_wire_frames() {
+      Err(e) => return Err("poll \{tag}: \{e}")
+      Ok(fs) => fs
+    }
+    let mut got_exit = false
+    for f in raw {
+      match @rpc.RpcWireMessage::decode(f) {
+        Err(e) => return Err("decode \{tag}: \{e}")
+        Ok(m) => {
+          replies.push(m)
+          if m is @rpc.RpcWireMessage::Exit(_, _) {
+            got_exit = true
+          }
+        }
+      }
+    }
+    if got_exit {
+      return Ok(replies)
+    }
+  }
+  Err("timeout waiting for Exit from \{tag}")
+}
+
+///|
+test "Design Studio macOS AppKit ServeFrameSource + UiHostDevtools loopback WS E2E" {
+  let surface = @UiAppKit.AppKitSurface::new_headless(
+    width=1280.0,
+    height=800.0,
+  )
+  let hub = @UiNative.DeviceHub::new()
+  hub.set_dimensions({ width: 1280.0, height: 800.0, scale: 2.0, })
+  let root = @UiNativeReconciler.mount_root(
+    surface.host_ops(),
+    @StudioApp.studio_app_with(hub, preset_id="cupertino-glass", tab=Gallery),
+    (),
+    device=hub,
+    setup_session=fn(sess) { @UiAppKit.register_canvas_view(surface, sess) },
+  )
+  let sess = root.session()
+  let canvas_cache = @StudioApp.CanvasSyncCache::new()
+  @StudioApp.sync_studio_canvases(sess, root.model(), canvas_cache)
+
+  let wm = @Fabric.WorkMeter::new(enabled=true)
+  wm.record_layout_frame(rebuilt=true, repainted=true)
+  let sf = AppKitServeFrameSource::new(surface)
+  let agent = @devtools.UiHostDevtools::new(
+    sess,
+    app_id="design-studio",
+    app_name="Design Studio",
+    platform="macos",
+    contract_fingerprint="fp-studio-macos",
+    serve_frames=Some(sf),
+    work_meter=Some(wm),
+  )
+
+  let _ = agent.step_frame(dt_ms=16.0)
+  let audit = agent.run_audit(highlight_first=false)
+  assert_eq(audit.unseen_press_faults.length(), 0)
+  assert_eq(audit.unnamed_press_faults.length(), 0)
+  let parity = agent.check_layout_parity()
+  assert_eq(parity.length(), 0)
+
+  let film_rec : @HostTesting.FilmRecorder[Int32] = @HostTesting.FilmRecorder::new(
+    sess,
+  )
+  let film_frame = agent.capture_film_step(
+    film_rec,
+    "gallery-macos",
+    dt_ms=16.0,
+  )
+  assert_eq(film_frame.parity_diffs, 0)
+  assert_eq(film_frame.unseen_press, 0)
+  assert_eq(film_frame.unnamed_press, 0)
+
+  let server = @devtools.WsDevtoolsServer::bind(agent, port=0).unwrap()
+  let port = server.local_port()
+  assert_true(port > 0)
+
+  let client = @devtools.WsDevtoolsClient::connect(port~, path="/devtools").unwrap()
+  let mut connected = false
+  let mut spins = 0
+  while !connected && spins < 500 {
+    spins = spins + 1
+    let _ = server.poll()
+    connected = client.poll_connect().unwrap()
+  }
+  assert_true(connected)
+
+  // 1) Hello
+  let hello_payload = @rpc.schema_binary_encode_layout(
+    @devtools.hello_request(),
+    @rpc.SchemaBinaryValue::Rec([
+      (691317607U, @rpc.SchemaBinaryValue::Int(1)),
+      (
+        1508557503U,
+        @rpc.SchemaBinaryValue::Arr([@rpc.SchemaBinaryValue::Str("elements")]),
+      ),
+      (2139599045U, @rpc.SchemaBinaryValue::Str("fp-studio-macos")),
+      (3088387913U, @rpc.SchemaBinaryValue::Str("studio-ws-test")),
+    ]),
+  ).unwrap()
+  let hello_replies = studio_ws_call_until_exit(
+    server, client, "s-1", "Hello", hello_payload,
+  ).unwrap()
+  assert_eq(hello_replies.length(), 1)
+
+  // 2) WatchTrees
+  let watch_payload = @rpc.schema_binary_encode_layout(
+    @devtools.watch_trees_request(),
+    @rpc.SchemaBinaryValue::Rec([
+      (@devtools.native_fid("kind"), @rpc.SchemaBinaryValue::Str("layout")),
+    ]),
+  ).unwrap()
+  let tree_replies = match
+    studio_ws_call_until_exit(
+      server, client, "s-2", "WatchTrees", watch_payload,
+    ) {
+    Ok(r) => r
+    Err(e) => fail("WatchTrees failed: \{e}")
+  }
+  assert_true(tree_replies.length() >= 2)
+  let mut total_tree_nodes = 0
+  for r in tree_replies {
+    if r is @rpc.RpcWireMessage::Chunk(_, cb) {
+      match
+        @rpc.schema_binary_decode_layout(
+          @devtools.trees_watch_trees_chunk(),
+          cb,
+        ) {
+        Ok(@rpc.SchemaBinaryValue::Arr(chunks)) =>
+          for ch in chunks {
+            if ch is @rpc.SchemaBinaryValue::Rec(pairs) {
+              match
+                @rpc.schema_binary_rec_get(pairs, @devtools.native_fid("nodes")) {
+                Some(@rpc.SchemaBinaryValue::Arr(nodes)) =>
+                  total_tree_nodes = total_tree_nodes + nodes.length()
+                _ => ()
+              }
+            }
+          }
+        _ => ()
+      }
+    }
+  }
+  assert_true(total_tree_nodes > 1000)
+
+  // 3) Capture -> real AppKit PNG bytes over loopback WebSocket
+  let cap_payload = @rpc.schema_binary_encode_layout(
+    @devtools.screenshot_request(),
+    @rpc.SchemaBinaryValue::Rec([
+      (@devtools.native_fid("format"), @rpc.SchemaBinaryValue::Str("png")),
+      (@devtools.native_fid("chunkSize"), @rpc.SchemaBinaryValue::Int(65536)),
+    ]),
+  ).unwrap()
+  let cap_replies = studio_ws_call_until_exit(
+    server, client, "s-3", "Capture", cap_payload,
+  ).unwrap()
+  assert_true(cap_replies.length() >= 2)
+  let png_buf : Array[Byte] = []
+  for r in cap_replies {
+    if r is @rpc.RpcWireMessage::Chunk(_, cb) {
+      match
+        @rpc.schema_binary_decode_layout(
+          @devtools.screenshot_capture_chunk(),
+          cb,
+        ) {
+        Ok(@rpc.SchemaBinaryValue::Arr(chunks)) =>
+          for ch in chunks {
+            if ch is @rpc.SchemaBinaryValue::Rec(cp) {
+              match
+                @rpc.schema_binary_rec_get(cp, @devtools.native_fid("bytes")) {
+                Some(@rpc.SchemaBinaryValue::Bytes(bs)) =>
+                  for b in bs {
+                    png_buf.push(b)
+                  }
+                _ => ()
+              }
+            }
+          }
+        _ => ()
+      }
+    }
+  }
+  assert_true(png_buf.length() > 10000)
+  // PNG magic signature: 0x89 'P' 'N' 'G'
+  assert_eq(png_buf[0], b'\x89')
+  assert_eq(png_buf[1], b'\x50')
+  assert_eq(png_buf[2], b'\x4e')
+  assert_eq(png_buf[3], b'\x47')
+
+  // 4) Diagnostics(ExportMetrics) over WS
+  let diag_payload = @rpc.schema_binary_encode_layout(
+    @devtools.diagnostics_query_request(),
+    @rpc.SchemaBinaryValue::Str("otlp"),
+  ).unwrap()
+  let diag_replies = studio_ws_call_until_exit(
+    server, client, "s-4", "Diagnostics", diag_payload,
+  ).unwrap()
+  let mut diag_json = ""
+  match diag_replies[0] {
+    @rpc.RpcWireMessage::Exit(_, hole) =>
+      match
+        @rpc.schema_binary_decode_layout(
+          @devtools.diagnostics_snapshot_exit(),
+          hole,
+        ) {
+        Ok(@rpc.SchemaBinaryValue::ExitOk(@rpc.SchemaBinaryValue::Str(s))) =>
+          diag_json = s
+        _ => fail("expected ExitOk(Str) from Diagnostics over WS")
+      }
+    _ => fail("expected Exit message for Diagnostics")
+  }
+  assert_true(diag_json.contains("\"telemetry\":"))
+  assert_true(diag_json.contains("\"workMeter\":"))
+  assert_true(diag_json.contains("\"unseenPress\":0"))
+  assert_true(diag_json.contains("\"unnamedPress\":0"))
+  assert_true(diag_json.contains("\"parityDiffs\":0"))
+
+  println(
+    "STUDIO_DEVTOOLS_WS_E2E: port=\{port} tree_nodes=\{total_tree_nodes} png_bytes=\{png_buf.length()} parity_diffs=0 unseen_press=0 unnamed_press=0",
+  )
+
+  client.close()
+  let _ = server.poll()
+  server.close()
+  agent.detach()
+  root.dispose()
+  surface.close()
+}

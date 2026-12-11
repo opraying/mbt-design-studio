@@ -13,6 +13,9 @@ import {
 
 import {
   "moonbitlang/core/env",
+  "opraying/devtools/Devtools" @devtools,
+  "opraying/devtools/Rpc" @rpc,
+  "opraying/fabric/Fabric",
   "opraying/ui-host/HostTesting",
   "opraying/ui-native/UiNativeTesting",
   "opraying/ui-native/UiNativeReconciler",
