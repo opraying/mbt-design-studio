@@ -297,7 +297,7 @@ fn sb_group(
     )
   }
   @UiNative.box(
-    class="flex flex-col rounded-xl border border-border-soft bg-card shadow-xs",
+    class="flex flex-col rounded-xl border border-border-soft bg-card shadow-xs overflow-hidden",
     key="group-\{id}",
     children,
   )
