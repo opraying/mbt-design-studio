@@ -272,9 +272,9 @@ fn sb_group(
             @UiNative.label(
               "›",
               class=if open {
-                "text-muted-foreground text-sm leading-none rotate-90 shrink-0"
+                "text-muted-foreground text-sm leading-none transition-transform duration-150 rotate-90 shrink-0"
               } else {
-                "text-muted-foreground text-sm leading-none shrink-0"
+                "text-muted-foreground text-sm leading-none transition-transform duration-150 shrink-0"
               },
             ),
           ],
@@ -284,10 +284,15 @@ fn sb_group(
   ]
   if open {
     children.push(
-      @UiNative.box(
-        key="grp-body-\{id}",
-        class="px-3 pb-3 pt-0.5 flex flex-col gap-2.5",
-        body(),
+      @UiNative.with_presence(
+        @UiNative.box(
+          key="grp-body-\{id}",
+          class="px-3 pb-3 pt-0.5 flex flex-col gap-2.5",
+          body(),
+        ),
+        enter=Fade,
+        exit=Fade,
+        transition=@UiNative.anim_timing(duration_ms=160.0, easing=EaseOut),
       ),
     )
   }

@@ -386,18 +386,23 @@ fn render_workspace(
 
   if !m.toast_text.is_empty() {
     workspace_children.push(
-      @UiNative.box(
-        key="ws-toast",
-        class="absolute bottom-5 right-5 z-40 max-w-[420px]",
-        [
-          @UiNative.toast(
-            ctx,
-            title=m.toast_title,
-            body=m.toast_text,
-            on_dismiss=fn() { (m.dispatch_ref.val)(ClearToast) },
-            testid="studio-toast",
-          ),
-        ],
+      @UiNative.with_presence(
+        @UiNative.box(
+          key="ws-toast",
+          class="absolute bottom-5 right-5 z-40 max-w-[420px]",
+          [
+            @UiNative.toast(
+              ctx,
+              title=m.toast_title,
+              body=m.toast_text,
+              on_dismiss=fn() { (m.dispatch_ref.val)(ClearToast) },
+              testid="studio-toast",
+            ),
+          ],
+        ),
+        enter=Slide(dx=0.0, dy=12.0),
+        exit=Fade,
+        transition=@UiNative.anim_spring(stiffness=300.0, damping=28.0),
       ),
     )
   }

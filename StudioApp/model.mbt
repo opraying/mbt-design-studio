@@ -848,7 +848,13 @@ pub fn studio_app_with(
           let next = m.open_sections.copy()
           let cur = next.get(sec).unwrap_or(false)
           next[sec] = !cur
-          ctx.set({ ..m, open_sections: next, })
+          ctx
+          .set({ ..m, open_sections: next, })
+          .run_one(
+            @UiNative.configure_next_animation(
+              @UiNative.anim_spring(stiffness=280.0, damping=28.0),
+            ),
+          )
         }
         CopyText(label, content) =>
           ctx.run_one(
