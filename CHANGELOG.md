@@ -4,6 +4,7 @@ All notable changes to this project are documented here. The format is based on 
 
 ## [Unreleased]
 
+- Component Authoring batch migration: pins `opraying/ui@0.5.8`, `opraying/ui-kit@0.7.13`, `opraying/ui-host@0.1.22`, `opraying/ui-native@0.13.7` (local registry). `UiKitRecipes.with_kit_parts` → `UiKitSkinCore.with_base_parts`; the removed `@UiNative.kit_button`/`kit_slider` and the Msg-style `@UiNative.dialog`/`toast`/`badge`/`kbd` (now the `UiKitComponents` facade, which needs a `ViewCtx`) are called as `@UiKit.*` from the pure `StudioMsg` views; `PropValue::Bytes` handled in the gallery prop copy.
 - Moved the browser color studio in from `mbt-tailwind/examples/color-system-studio` as `ColorStudio` (web markup and class-contract reference; not a CI target).
 
 ## 0.3.2

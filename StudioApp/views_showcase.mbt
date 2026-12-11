@@ -6,7 +6,7 @@
 /// accordion grid-rows trick) are expressed as model-driven conditionals.
 
 ///|
-/// Showcase action button backed by `@UiNative.kit_button` with Signature-Style press feedback.
+/// Showcase action button backed by `@UiKit.button` with Signature-Style press feedback.
 fn show_button(
   ds : @TailwindTokens.DesignSystemSpec,
   text : String,
@@ -17,7 +17,7 @@ fn show_button(
   label_class~ : String,
   testid? : String,
 ) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
-  @UiNative.kit_button(
+  @UiKit.button(
     text,
     design=ds,
     variant~,

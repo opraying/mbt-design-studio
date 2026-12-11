@@ -477,7 +477,7 @@ pub fn StudioConfig::to_design_spec(
     })
     .extend_spec(name~, tokens_patch=self.shape.to_patch())
     .extend_spec(name~, tokens_patch=self.extra_patch())
-  @UiKitRecipes.with_kit_parts(base)
+  @UiKitSkinCore.with_base_parts(base)
 }
 
 ///|
@@ -495,7 +495,7 @@ pub fn StudioConfig::to_semantic_spec(
     name~,
     shape=self.shape,
   ).extend_spec(name~, tokens_patch=self.extra_patch())
-  @UiKitRecipes.with_kit_parts(base)
+  @UiKitSkinCore.with_base_parts(base)
 }
 
 ///|
@@ -603,7 +603,7 @@ pub fn compute_snapshot(cfg : StudioConfig) -> StudioSnapshot {
     ),
   )
   let chrome_base = @TailwindTokens.default_design_system()
-  let chrome_design = @UiKitRecipes.with_kit_parts(
+  let chrome_design = @UiKitSkinCore.with_base_parts(
     @TailwindTokens.DesignSystemSpec::new(
       name="studio-chrome",
       tokens={

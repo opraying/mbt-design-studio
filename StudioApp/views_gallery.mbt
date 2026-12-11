@@ -139,7 +139,7 @@ fn gal_chip(text : String) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
 }
 
 ///|
-/// Gallery button backed directly by `@UiNative.kit_button` + `UiKitRecipes`.
+/// Gallery button backed directly by `@UiKit.button` (skin parts from `UiKitSkinCore.with_base_parts`).
 fn gal_btn(
   ds : @TailwindTokens.DesignSystemSpec,
   text : String,
@@ -151,7 +151,7 @@ fn gal_btn(
   trailing~ : String = "",
   testid? : String,
 ) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
-  @UiNative.kit_button(
+  @UiKit.button(
     text,
     design=ds,
     variant=tone,
@@ -165,24 +165,24 @@ fn gal_btn(
 }
 
 ///|
-/// Gallery solid badge backed directly by `@UiNative.badge` (`@UiKit.badge`).
+/// Gallery solid badge backed directly by `@UiKit.badge`.
 fn gal_badge(
   ds : @TailwindTokens.DesignSystemSpec,
   text : String,
   tone : String,
 ) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
-  @UiNative.badge(text, design=ds, tone~)
+  @UiKit.badge(text, design=ds, tone~)
 }
 
 ///|
-/// Gallery soft status pill with leading dot backed directly by `@UiNative.badge`.
+/// Gallery soft status pill with leading dot backed directly by `@UiKit.badge`.
 fn gal_status(
   ds : @TailwindTokens.DesignSystemSpec,
   text : String,
   tone : String,
   extra~ : String = "",
 ) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
-  @UiNative.badge(
+  @UiKit.badge(
     text,
     design=ds,
     tone="\{tone}-soft",
@@ -604,7 +604,7 @@ fn gal_buttons(
         gal_status(ds, "Degraded", "warning"),
         gal_status(ds, "Down", "destructive"),
         gal_status(ds, "Syncing", "info"),
-        @UiNative.kbd("⌘K", design=ds, extra_class="px-1.5"),
+        @UiKit.kbd("⌘K", design=ds, extra_class="px-1.5"),
       ]),
     ]),
   ])
@@ -669,6 +669,7 @@ fn gal_with_aria_label(
           Str(s) => b = b.prop_str(pair.0, s)
           Bool(flag) => b = b.prop_bool(pair.0, flag)
           Num(n) => b = b.prop_num(pair.0, n)
+          Bytes(bytes) => b = b.prop_bytes(pair.0, bytes)
         }
       }
       for ev in events {
@@ -870,7 +871,7 @@ fn gal_forms_slider(
           ),
         ]),
         @UiNative.with_testid(
-          @UiNative.kit_slider(
+          @UiKit.slider(
             value=slider,
             min=0.0,
             max=100.0,

@@ -3,7 +3,7 @@ import {
   "opraying/colors/Colors",
   "opraying/colors/ColorsDesign",
   "opraying/tailwind/TailwindTokens",
-  "opraying/ui-kit/UiKitRecipes",
+  "opraying/ui-kit/UiKitSkinCore",
 }
 
 supported_targets = "native+js"

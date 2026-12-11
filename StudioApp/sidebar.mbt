@@ -140,7 +140,7 @@ fn sb_range(
   on_change? : (Double) -> StudioMsg,
   disabled~ : Bool = false,
 ) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
-  @UiNative.kit_slider(
+  @UiKit.slider(
     value~,
     min~,
     max~,

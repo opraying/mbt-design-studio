@@ -316,21 +316,21 @@ fn render_workspace(
   if m.gallery_dialog_open {
     workspace_children.push(
       @UiNative.with_testid(
-        @UiNative.dialog(
+        @UiKit.dialog(
           [
             @UiNative.paragraph(
               "This overwrites design_system() in the migration branch. You can restore the previous spec from history.",
               class="text-xs text-muted-foreground",
             ),
             @UiNative.box(class="flex flex-row justify-end gap-2 pt-2", [
-              @UiNative.kit_button(
+              @UiKit.button(
                 "Cancel",
                 variant="outline",
                 size="sm",
                 design=preview_ds,
                 on_press=GallerySetDialogOpen(false),
               ),
-              @UiNative.kit_button(
+              @UiKit.button(
                 "Confirm",
                 variant="primary",
                 size="sm",
@@ -357,7 +357,7 @@ fn render_workspace(
         class="absolute bottom-5 right-5 z-40 max-w-[420px]",
         [
           @UiNative.with_testid(
-            @UiNative.toast(
+            @UiKit.toast(
               title=m.toast_title,
               body=m.toast_text,
               design=preview_ds,

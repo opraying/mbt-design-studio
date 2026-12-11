@@ -481,14 +481,14 @@ fn render_swatch_inspector(
             ]),
           ]),
           @UiNative.box(class="flex flex-row items-center gap-1.5 shrink-0", [
-            @UiNative.kit_button(
+            @UiKit.button(
               "Copy HEX",
               variant="primary",
               size="sm",
               design=ds,
               on_press=CopyText("Swatch HEX", sw.hex),
             ),
-            @UiNative.kit_button(
+            @UiKit.button(
               "Close",
               variant="outline",
               size="sm",
