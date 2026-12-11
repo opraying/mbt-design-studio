@@ -578,13 +578,13 @@ fn render_matrix_section(m : StudioModel) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] 
       let level = if apca_mode { sc_apca_level(apca) } else { sc_wcag_level(w) }
       let cell_cls = match level {
         "AAA" =>
-          "text-center py-1 px-0.5 rounded font-mono font-semibold bg-success-soft text-foreground"
+          "w-full min-w-0 overflow-hidden text-center py-1 px-0.5 rounded font-mono font-semibold bg-success-soft text-foreground"
         "AA" =>
-          "text-center py-1 px-0.5 rounded font-mono font-semibold bg-accent text-accent-foreground"
+          "w-full min-w-0 overflow-hidden text-center py-1 px-0.5 rounded font-mono font-semibold bg-accent text-accent-foreground"
         "AA-Large" =>
-          "text-center py-1 px-0.5 rounded font-mono font-semibold bg-warning-soft text-foreground"
+          "w-full min-w-0 overflow-hidden text-center py-1 px-0.5 rounded font-mono font-semibold bg-warning-soft text-foreground"
         _ =>
-          "text-center py-1 px-0.5 rounded font-mono font-semibold bg-surface-under text-muted-foreground opacity-60"
+          "w-full min-w-0 overflow-hidden text-center py-1 px-0.5 rounded font-mono font-semibold bg-surface-under text-muted-foreground opacity-60"
       }
       let val_text = if apca_mode {
         "\{apca.abs().round().to_int()}"
@@ -600,7 +600,10 @@ fn render_matrix_section(m : StudioModel) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] 
           class="\{td_cls} min-w-0 flex flex-col",
           [
             @UiNative.box(class=cell_cls, [
-              @UiNative.label(val_text, class="text-center text-[10px]"),
+              @UiNative.label(
+                val_text,
+                class="text-center text-[10px] max-w-full truncate",
+              ),
             ]),
           ],
         ),

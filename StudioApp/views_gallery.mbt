@@ -190,7 +190,7 @@ fn gal_check_mark(checked : Bool) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
       class="w-4 h-4 rounded-sm border border-primary bg-primary inline-flex flex-row items-center justify-center shrink-0",
       [
         gal_t(
-          "✓", "text-[10px] leading-none font-bold text-primary-foreground",
+          "✓", "text-[10px] leading-none font-bold text-primary-foreground max-h-full",
         ),
       ],
     )
@@ -770,7 +770,7 @@ fn gal_forms_inputs(
     class="grid grid-cols-1 sm:grid-cols-2 gap-4",
     testid="gal-forms-inputs",
     [
-      @UiNative.box(class="flex flex-col gap-1.5", [
+      @UiNative.box(class="flex flex-col gap-1.5 min-w-0", [
         gal_t("Workspace name", field_label),
         gal_with_aria_label(
           @UiNative.text_field(
@@ -782,11 +782,15 @@ fn gal_forms_inputs(
           "Workspace name",
         ),
       ]),
-      @UiNative.box(class="flex flex-col gap-1.5", testid="gal-region-cell", [
-        gal_t("Region", field_label),
-        @UiNative.box(class="relative", region_children),
-      ]),
-      @UiNative.box(class="flex flex-col gap-1.5", [
+      @UiNative.box(
+        class="flex flex-col gap-1.5 min-w-0",
+        testid="gal-region-cell",
+        [
+          gal_t("Region", field_label),
+          @UiNative.box(class="relative", region_children),
+        ],
+      ),
+      @UiNative.box(class="flex flex-col gap-1.5 min-w-0", [
         gal_t("Email", field_label),
         gal_with_aria_label(
           @UiNative.text_field(
@@ -798,7 +802,7 @@ fn gal_forms_inputs(
           "Email",
         ),
         @UiNative.box(
-          class="self-start px-2 py-0.5 rounded bg-destructive-soft border border-destructive",
+          class="self-start max-w-full min-w-0 px-2 py-0.5 rounded bg-destructive-soft border border-destructive",
           [
             gal_p(
               "Enter a complete address, e.g. design@opraying.dev", "text-xs text-foreground font-medium",
@@ -806,22 +810,26 @@ fn gal_forms_inputs(
           ],
         ),
       ]),
-      @UiNative.box(class="flex flex-col gap-1.5", testid="gal-apikey-cell", [
-        gal_t("API key", field_label),
-        gal_with_aria_label(
-          @UiNative.text_field(
-            value="sk-live-••••••••",
-            on_edit=fn(s) { GallerySetInput(s) },
-            disabled=true,
-            class=gal_field_cls + " opacity-50",
-            testid="gallery-apikey-input",
+      @UiNative.box(
+        class="flex flex-col gap-1.5 min-w-0",
+        testid="gal-apikey-cell",
+        [
+          gal_t("API key", field_label),
+          gal_with_aria_label(
+            @UiNative.text_field(
+              value="sk-live-••••••••",
+              on_edit=fn(s) { GallerySetInput(s) },
+              disabled=true,
+              class=gal_field_cls + " opacity-50",
+              testid="gallery-apikey-input",
+            ),
+            "API key",
           ),
-          "API key",
-        ),
-        gal_p(
-          "Managed by your organization.", "text-xs text-muted-foreground font-normal",
-        ),
-      ]),
+          gal_p(
+            "Managed by your organization.", "text-xs text-muted-foreground font-normal",
+          ),
+        ],
+      ),
     ],
   )
 }
@@ -1127,10 +1135,12 @@ fn gal_elevation(
     cls : String,
   ) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
     @UiNative.box(
-      class="h-20 rounded-(--radius-card) bg-card [backdrop-filter:var(--surface-backdrop)] \{cls} flex flex-col items-center justify-center gap-0.5",
+      class="h-20 min-w-0 px-1 overflow-hidden rounded-(--radius-card) bg-card [backdrop-filter:var(--surface-backdrop)] \{cls} flex flex-col items-center justify-center gap-0.5",
       [
-        gal_t(name, "text-sm font-semibold whitespace-nowrap"),
-        gal_t(note, "text-xs text-muted-foreground"),
+        gal_t(
+          name, "text-sm font-semibold whitespace-nowrap max-w-full truncate",
+        ),
+        gal_t(note, "text-xs text-muted-foreground max-w-full truncate"),
       ],
     )
   }
@@ -1151,9 +1161,10 @@ fn gal_elevation(
     name : String,
     cls : String,
   ) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
-    @UiNative.box(class="h-16 \{cls} flex flex-row items-end p-2", [
-      gal_t(name, "text-xs font-mono"),
-    ])
+    @UiNative.box(
+      class="h-16 min-w-0 overflow-hidden \{cls} flex flex-row items-end p-2",
+      [gal_t(name, "text-xs font-mono max-w-full truncate")],
+    )
   }
   @UiNative.box(class=gal_section_cls, [
     gal_head(
@@ -1225,19 +1236,19 @@ fn gal_shape(
   let radii : Array[@Ui.ViewNode[StudioMsg, @Ui.NoEnv]] = []
   for k in ["xs", "sm", "md", "lg", "xl", "2xl", "3xl", "full"] {
     radii.push(
-      @UiNative.box(class="flex flex-col items-center gap-1.5", [
+      @UiNative.box(class="flex flex-col items-center gap-1.5 min-w-0", [
         @UiNative.box(
           class="w-full aspect-square bg-accent border border-primary rounded-\{k}",
           [],
         ),
-        gal_t(k, mono),
+        gal_t(k, mono + " max-w-full truncate"),
         gal_t(
           if k == "full" {
             "∞"
           } else {
             gal_radius_text(ds, k)
           },
-          mono_muted,
+          mono_muted + " max-w-full truncate",
         ),
       ]),
     )
@@ -1837,7 +1848,7 @@ fn gal_navigation(m : StudioModel) -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
     ),
     @UiNative.box(class="flex flex-col gap-3", [
       @UiNative.box(
-        class="relative inline-flex flex-row self-start p-1 rounded-(--radius-control) bg-panel border border-border-soft",
+        class="relative inline-flex flex-row flex-wrap max-w-full self-start p-1 rounded-(--radius-control) bg-panel border border-border-soft",
         seg,
       ),
       @UiNative.box(
@@ -2091,7 +2102,11 @@ fn[PProps] gal_cards(
     @UiNative.box(class="flex flex-row items-center gap-2.5", [
       @UiNative.box(
         class="w-4 h-4 rounded-full bg-success text-success-foreground inline-flex flex-row items-center justify-center shrink-0",
-        [gal_t("✓", "text-[10px] font-bold text-success-foreground")],
+        [
+          gal_t(
+            "✓", "text-[10px] leading-none font-bold text-success-foreground max-h-full",
+          ),
+        ],
       ),
       gal_t(text, "text-sm"),
     ])

@@ -197,7 +197,7 @@ fn sc_plan_done_mark() -> @Ui.ViewNode[StudioMsg, @Ui.NoEnv] {
     [
       @UiNative.label(
         "✓",
-        class="text-[10px] font-bold text-success-foreground",
+        class="text-[10px] leading-none font-bold text-success-foreground max-h-full",
       ),
     ],
   )
