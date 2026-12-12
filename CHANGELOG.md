@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.3.5] - 2026-12-12
+
+_Milestone m0: pin-update._
+
+## [0.3.4] - 2026-12-12
+
+_Milestone m0: pin-update, unpublished._
+
 All notable changes to this project are documented here. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
@@ -23,3 +31,4 @@ All notable changes to this project are documented here. The format is based on 
 ## 0.3.0
 
 - Version currently recorded in `moon.mod`. Earlier changes are in the git history.
+
