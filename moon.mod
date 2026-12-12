@@ -3,7 +3,7 @@
 
 name = "opraying/design-studio"
 
-version = "0.3.5"
+version = "0.3.6"
 
 repository = "https://github.com/opraying/mbt-design-studio"
 
@@ -30,17 +30,17 @@ supported_targets = "native+js"
 description = "Cross-platform Design System Studio (OKLCH/WCAG/APCA color solver, Signature Styles & HOLT Families, Live UiKit Gallery, MoonBit/CSS/JSON exporters) built with opraying/ui-native and opraying/ui-kit"
 
 import {
-  "opraying/colors@0.4.2",
-  "opraying/taffy@0.3.16",
-  "opraying/tailwind@0.5.12",
-  "opraying/fabric@0.5.25",
-  "opraying/reconciler@0.1.7",
-  "opraying/reactive@0.1.7",
-  "opraying/ui@0.6.0",
-  "opraying/ui-kit@0.7.32",
-  "opraying/ui-host@0.1.68",
-  "opraying/ui-native@0.14.17",
-  "opraying/devtools@0.2.14",
-  "opraying/js@0.2.2",
-  "opraying/objc2@0.9.8",
+  "opraying/colors@0.4.3",
+  "opraying/taffy@0.3.17",
+  "opraying/tailwind@0.5.13",
+  "opraying/fabric@0.5.26",
+  "opraying/reconciler@0.1.8",
+  "opraying/reactive@0.1.8",
+  "opraying/ui@0.6.1",
+  "opraying/ui-kit@0.7.33",
+  "opraying/ui-host@0.1.69",
+  "opraying/ui-native@0.14.18",
+  "opraying/devtools@0.2.15",
+  "opraying/js@0.2.3",
+  "opraying/objc2@0.9.9",
 }
