@@ -21,4 +21,6 @@ options(
   },
 )
 
+pkgtype(kind: "library")
+
 supported_targets = "native+js"
